@@ -262,7 +262,7 @@ export default function MembershipsPage() {
           description: pkgForm.description || undefined,
           totalPrice: Number(pkgForm.totalPrice),
           discount: Number(pkgForm.discount || '0'),
-          validDays: pkgForm.validDays ? Number(pkgForm.validDays) : undefined,
+          validDays: pkgForm.billingType === 'RECURRING' ? undefined : (pkgForm.validDays ? Number(pkgForm.validDays) : undefined),
           isActive: pkgForm.isActive,
           defaultCredits: pkgForm.defaultCredits ? Number(pkgForm.defaultCredits) : 1,
           billingType: pkgForm.billingType,
@@ -790,10 +790,6 @@ export default function MembershipsPage() {
                   <Input type="number" step="0.01" value={pkgForm.discount} onChange={e => setPkgForm(f => ({ ...f, discount: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]"/>
                 </div>
                 <div>
-                  <Label>Validade (dias)</Label>
-                  <Input type="number" value={pkgForm.validDays} onChange={e => setPkgForm(f => ({ ...f, validDays: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]"/>
-                </div>
-                <div>
                   <Label>Tipo de Cobrança</Label>
                   <Select value={pkgForm.billingType} onValueChange={(v: any) => setPkgForm(f => ({ ...f, billingType: v }))}>
                     <SelectTrigger className="bg-[#27272a] border-[#3f3f46] mt-1">
@@ -804,6 +800,19 @@ export default function MembershipsPage() {
                       <SelectItem value="RECURRING">Recorrente (mensal)</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+                <div>
+                  <Label>Validade (dias)</Label>
+                  <Input
+                    type="number"
+                    value={pkgForm.validDays}
+                    onChange={e => setPkgForm(f => ({ ...f, validDays: e.target.value }))}
+                    className="bg-[#27272a] border-[#3f3f46]"
+                    disabled={pkgForm.billingType === 'RECURRING'}
+                  />
+                  {pkgForm.billingType === 'RECURRING' && (
+                    <div className="text-xs text-[#71717a] mt-1">Não aplicável para planos recorrentes.</div>
+                  )}
                 </div>
                 <div>
                   <Label>Créditos por ciclo</Label>

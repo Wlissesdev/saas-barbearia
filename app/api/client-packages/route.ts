@@ -22,6 +22,17 @@ function nextOccurrenceOfDay(base: Date, day: number): Date {
   return new Date(year, month + 1, day, 0, 0, 0, 0)
 }
 
+// Retorna a data no "mes seguinte" no dia informado, ajustando para o último dia se necessário
+function nextMonthPreferredDay(base: Date, day: number): Date {
+  const d = new Date(base)
+  let year = d.getFullYear()
+  let month = d.getMonth() + 1 // próximo mês (0-based -> +1)
+  if (month > 11) { month = 0; year += 1 }
+  const lastDayNextMonth = new Date(year, month + 1, 0).getDate()
+  const dayClamped = Math.min(Math.max(1, Math.floor(day)), lastDayNextMonth)
+  return new Date(year, month, dayClamped, 23, 59, 59, 999)
+}
+
 // POST /api/client-packages - vender um pacote para um cliente
 // body: { clientId, packageId, expiresAt?, overridePrice?, preferredRenewalDay?: number, allowImmediateUse?: boolean, paymentMethod?: import('@prisma/client').PaymentMethod, paymentDate?: string }
 export async function POST(request: NextRequest) {
@@ -101,7 +112,11 @@ export async function POST(request: NextRequest) {
 
     // Datas do ciclo de créditos (não cumulativos)
     const cycleStart = now
-    const cycleEnd = new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
+    // Se for RECORRENTE e existir dia preferencial, o fim do ciclo é SEMPRE o dia escolhido do PRÓXIMO MÊS
+    const isRecurring = ((pkg as any)?.billingType || 'PREPAID') === 'RECURRING'
+    const cycleEnd = (isRecurring && preferredRenewalDay)
+      ? nextMonthPreferredDay(cycleStart, preferredRenewalDay)
+      : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
 
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const cp = await tx.clientPackage.create({

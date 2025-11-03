@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyToken } from '@/lib/auth'
+import { getBrazilEndOfDay } from '@/lib/timezone'
+
+function nextMonthPreferredDay(base: Date, day: number): Date {
+  const d = new Date(base)
+  let year = d.getFullYear()
+  let month = d.getMonth() + 1
+  if (month > 11) { month = 0; year += 1 }
+  const lastDayNextMonth = new Date(year, month + 1, 0).getDate()
+  const dayClamped = Math.min(Math.max(1, Math.floor(day)), lastDayNextMonth)
+  // fim do dia no fuso do Brasil
+  const dt = new Date(year, month, dayClamped, 23, 59, 59, 999)
+  return getBrazilEndOfDay(dt)
+}
 
 // POST /api/client-packages/[id]/confirm-monthly-payment
 // body: { startDate?: string (ISO), paymentMethod?: import('@prisma/client').PaymentMethod, paymentDate?: string, amountOverride?: number }
@@ -33,7 +46,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       ? Math.floor(Number((cp as any).creditCycleInDays))
       : 30
     const cycleStart = start
-    const cycleEnd = new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
+    const preferredDay = (cp as any).preferredRenewalDay as number | undefined
+    const cycleEnd = (billingType === 'RECURRING' && preferredDay)
+      ? nextMonthPreferredDay(cycleStart, preferredDay)
+      : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
 
     const amount = amountOverride != null ? Number(amountOverride) : Number(((cp as any).package?.totalPrice) ?? 0)
 
