@@ -352,6 +352,12 @@ model ClientPackage {
   // Dia do mês preferido para renovação/validade (1-31)
   preferredRenewalDay Int?
 
+  // NOVOS CAMPOS PARA CONTROLAR O CICLO DE CRÉDITOS
+  creditCycleInDays     Int?      @default(30) // Duração do ciclo (ex: 30 dias)
+  currentCycleStartDate DateTime? // Início do ciclo de créditos atual
+  currentCycleEndDate   DateTime? // Fim do ciclo de créditos atual
+  status                String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELED", "PENDING_PAYMENT"
+
   // Relations
   client      EndUser        @relation(fields: [clientId], references: [id], onDelete: Cascade)
   package     ServicePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)

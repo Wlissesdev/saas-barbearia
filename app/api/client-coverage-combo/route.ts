@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     const client = await prisma.endUser.findFirst({ where: { id: clientId, tenantId: user.tenantId } })
     if (!client) return NextResponse.json({ message: 'Cliente não encontrado' }, { status: 404 })
 
-    const now = new Date()
+  const now = new Date()
 
     // 1) Cobertura por assinatura ativa (plano inclui todos os serviços)
     // Removido caminho Prisma (delegate pode não existir localmente); usar somente SQL determinístico
@@ -71,6 +71,9 @@ export async function GET(request: NextRequest) {
       SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
       FROM client_packages
       WHERE clientId = ${clientId}
+        AND status = 'ACTIVE'
+        AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now})
+        AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now})
         AND (expiresAt IS NULL OR expiresAt > ${now})
     `
     let allowedRows: Array<{ clientPackageId: string, serviceId: string }> = []
@@ -88,15 +91,25 @@ export async function GET(request: NextRequest) {
       arr.push(row.serviceId)
       allowedMap.set(row.clientPackageId, arr)
     }
-    const withRemaining = packagesBase.filter(p => ((p.creditsTotal || 0) - (p.usedCredits || 0)) > 0)
+    // Verificar créditos por serviço (não cumulativos): para ser elegível, deve ter todos os serviços permitidos e com saldo por serviço
     const selectedSet = new Set(serviceIds)
-    const eligible = withRemaining.filter(p => {
-      const allowed = allowedMap.get(p.id) || []
-      if (allowed.length !== serviceIds.length) return false
-      const allowedSet = new Set(allowed)
-      for (const id of selectedSet) { if (!allowedSet.has(id)) return false }
-      return true
-    })
+    const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number }> = []
+    for (const p of packagesBase) {
+      const allowed = new Set(allowedMap.get(p.id) || [])
+      let ok = true
+      for (const id of selectedSet) {
+        if (!allowed.has(id)) { ok = false; break }
+      }
+      if (!ok) continue
+      // Checar saldo por serviço
+      const credits = await prisma.clientPackageCredit.findMany({ where: { clientPackageId: p.id, serviceId: { in: serviceIds } }, select: { serviceId: true, totalCredits: true, usedCredits: true } })
+      const byId = new Map(credits.map(c => [c.serviceId, c]))
+      for (const sid of serviceIds) {
+        const c = byId.get(sid)
+        if (!c || (c.totalCredits || 0) <= (c.usedCredits || 0)) { ok = false; break }
+      }
+      if (ok) eligible.push(p)
+    }
     if (eligible.length > 0) {
       eligible.sort((a, b) => {
         const ax = a.expiresAt ? a.expiresAt.getTime() : Number.POSITIVE_INFINITY

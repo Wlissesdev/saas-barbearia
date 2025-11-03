@@ -122,7 +122,7 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
       // silenciar e tentar pacote
     }
 
-    // 3.2) Pacote com combo exato e saldo > 0
+    // 3.2) Pacote com combo exato e saldo > 0 (ciclo vigente e status ACTIVE)
     if (!subscriptionCovered) {
       try {
         const now2 = new Date()
@@ -130,6 +130,9 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
           SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
           FROM client_packages
           WHERE clientId = ${existingAppointment.endUserId}
+            AND status = 'ACTIVE'
+            AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now2})
+            AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now2})
             AND (expiresAt IS NULL OR expiresAt > ${now2})
         `
         if (packagesBase.length > 0) {
@@ -145,14 +148,21 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
             arr.push(row.serviceId)
             allowedMap.set(row.clientPackageId, arr)
           }
-          const withRemaining = packagesBase.filter((p: { creditsTotal: number, usedCredits: number }) => ((p.creditsTotal || 0) - (p.usedCredits || 0)) > 0)
-          const eligible = withRemaining.filter((p: { id: string }) => {
-            const allowed = allowedMap.get(p.id) || []
-            if (allowed.length !== serviceIdsSelected.length) return false
-            const set = new Set(allowed)
-            for (const id of serviceIdsSelected) { if (!set.has(id)) return false }
-            return true
-          })
+          // Verificar elegibilidade por serviço (saldo individual)
+          const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null }> = []
+          for (const pkg of packagesBase) {
+            const allowed = new Set(allowedMap.get(pkg.id) || [])
+            let ok = true
+            for (const sid of serviceIdsSelected) { if (!allowed.has(sid)) { ok = false; break } }
+            if (!ok) continue
+            const credits = await tx.clientPackageCredit.findMany({ where: { clientPackageId: pkg.id, serviceId: { in: serviceIdsSelected } }, select: { id: true, serviceId: true, totalCredits: true, usedCredits: true } })
+            const byId = new Map<string, any>(credits.map((c: any) => [c.serviceId, c]))
+            for (const sid of serviceIdsSelected) {
+              const c: any = byId.get(sid)
+              if (!c || (Number(c.usedCredits || 0) >= Number(c.totalCredits || 0))) { ok = false; break }
+            }
+            if (ok) eligible.push(pkg as any)
+          }
           if (eligible.length > 0) {
             eligible.sort((a: any, b: any) => {
               const ax = a.expiresAt ? a.expiresAt.getTime() : Number.POSITIVE_INFINITY
@@ -161,9 +171,14 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
               return a.purchasedAt.getTime() - b.purchasedAt.getTime()
             })
             const best = eligible[0]
-            await tx.$executeRaw`
-              UPDATE client_packages SET usedCredits = usedCredits + 1 WHERE id = ${best.id}
-            `
+            // Debitar 1 crédito por serviço selecionado
+            const credits = await tx.clientPackageCredit.findMany({ where: { clientPackageId: best.id, serviceId: { in: serviceIdsSelected } } })
+            for (const sid of serviceIdsSelected) {
+              const c = credits.find((x: any) => x.serviceId === sid)
+              if (c) {
+                await tx.clientPackageCredit.update({ where: { id: c.id }, data: { usedCredits: { increment: 1 } } })
+              }
+            }
             debitedPackageId = best.id
             shouldCreateFinancialRecord = false
           }
@@ -172,13 +187,13 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
         // fallback legado abaixo
       }
 
-      // 3.3) Compatibilidade legado (por serviço específico)
+      // 3.3) Compatibilidade legado (por serviço específico ou agregado)
       if (!debitedPackageId) {
         const serviceIdToConsume = serviceIdsSelected[0]
         if (serviceIdToConsume) {
           const now3 = new Date()
           const packages = await tx.clientPackage.findMany({
-            where: { clientId: existingAppointment.endUserId, OR: [{ expiresAt: null }, { expiresAt: { gt: now3 } }] },
+            where: { clientId: existingAppointment.endUserId, status: 'ACTIVE', OR: [{ expiresAt: null }, { expiresAt: { gt: now3 } }], AND: [ { OR: [{ currentCycleStartDate: null }, { currentCycleStartDate: { lte: now3 } }] }, { OR: [{ currentCycleEndDate: null }, { currentCycleEndDate: { gte: now3 } }] } ] },
             include: { credits: { where: { serviceId: serviceIdToConsume } } }
           })
           const withBalance = packages
@@ -194,6 +209,24 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
             const updatedCredit = await tx.clientPackageCredit.update({ where: { id: chosen.credit.id }, data: { usedCredits: { increment: 1 } } })
             debitedCreditId = updatedCredit.id
             shouldCreateFinancialRecord = false
+          }
+          // Fallback final: agregado
+          if (!debitedCreditId) {
+            const agg = await tx.$queryRaw<Array<{ id: string }>>`
+              SELECT id FROM client_packages
+              WHERE clientId = ${existingAppointment.endUserId}
+                AND status = 'ACTIVE'
+                AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now3})
+                AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now3})
+                AND (expiresAt IS NULL OR expiresAt > ${now3})
+                AND (creditsTotal - usedCredits) > 0
+            `
+            if (agg.length > 0) {
+              const best = agg[0]
+              await tx.$executeRaw`UPDATE client_packages SET usedCredits = usedCredits + 1 WHERE id = ${best.id}`
+              debitedPackageId = best.id
+              shouldCreateFinancialRecord = false
+            }
           }
         }
       }

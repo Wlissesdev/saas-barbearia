@@ -47,16 +47,24 @@ export async function POST(request: NextRequest) {
 
     const pkg = cp.package!
 
-    let preferredRenewalDay = clampPreferredDay(cp.preferredRenewalDay)
+  const cpAny = cp as any
+  let preferredRenewalDay = clampPreferredDay(cpAny.preferredRenewalDay)
 
     const now = getBrazilNow()
     // Início: se allowImmediateUse true, agora; senão, se ainda vigente, começa após o término; caso contrário, agora
     let start = now
-    if (!allowImmediateUse && cp.expiresAt && now <= cp.expiresAt) {
-      start = new Date(cp.expiresAt.getTime() + 1000)
+    if (!allowImmediateUse && cpAny.currentCycleEndDate && now <= cpAny.currentCycleEndDate) {
+      start = new Date(cpAny.currentCycleEndDate.getTime() + 1000)
     }
 
-    // Fim: baseado em validDays e/ou dia preferido
+    // Fim do ciclo recorrente (não cumulativo)
+    const creditCycleInDays = Number.isFinite(Number(cpAny.creditCycleInDays)) && Number(cpAny.creditCycleInDays) > 0
+      ? Math.floor(Number(cpAny.creditCycleInDays))
+      : 30
+    const cycleStart = start
+    const cycleEnd = new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
+
+    // Fim da validade "visual" do pacote (campo legacy expiresAt) mantém lógica anterior baseada em validDays/dia preferido
     let expiresDate: Date | null
     if (preferredRenewalDay) {
       const base = pkg.validDays ? new Date(start.getTime() + pkg.validDays * 24 * 60 * 60 * 1000) : start
@@ -67,48 +75,43 @@ export async function POST(request: NextRequest) {
     } else if (pkg.validDays) {
       expiresDate = new Date(start.getTime() + pkg.validDays * 24 * 60 * 60 * 1000)
     } else {
-      expiresDate = null
+      expiresDate = cp.expiresAt || null
     }
 
     const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(pkg.totalPrice)
-    const creditsTotal = Number.isFinite(Number((pkg as any).defaultCredits)) ? Math.max(parseInt(String((pkg as any).defaultCredits), 10) || 1, 1) : 1
-
     const result = await prisma.$transaction(async (tx) => {
-      const newCp = await tx.clientPackage.create({
+      // Zerar créditos por serviço deste pacote
+      await tx.clientPackageCredit.updateMany({ where: { clientPackageId: cp.id }, data: { usedCredits: 0 } })
+
+      // Atualizar ciclo do pacote atual (não cria novo registro)
+      const updatedCp = await (tx.clientPackage as any).update({
+        where: { id: cp.id },
         data: {
-          clientId: cp.clientId,
-          packageId: cp.packageId,
-          purchasedAt: start,
+          currentCycleStartDate: cycleStart,
+          currentCycleEndDate: cycleEnd,
+          status: 'ACTIVE',
           expiresAt: expiresDate,
           preferredRenewalDay,
-          creditsTotal,
           usedCredits: 0
-        }
+        } as any
       })
 
-      await tx.financialRecord.create({
+      await (tx.financialRecord as any).create({
         data: {
           tenantId: user.tenantId,
           type: 'INCOME',
           amount: priceToCharge,
           description: `Renovação de pacote: ${pkg.name} para ${client.name}`,
           category: 'Pacotes de Serviços',
-          reference: `clientPackage:${newCp.id}:renewal`,
+          reference: `clientPackage:${cp.id}:renewal`,
           recordSource: 'PACKAGE_RENEWAL_INCOME',
           paymentMethod: paymentMethod || null,
           date: paymentDate ? new Date(paymentDate) : undefined,
           endUserId: client.id
-        }
+        } as any
       })
 
-      // Replica snapshot dos serviços permitidos
-      const services = await prisma.servicePackageService.findMany({ where: { servicePackageId: cp.packageId } })
-      if (services.length) {
-        const values = services.map((s: any) => `('${randomUUID().replace(/-/g, '')}', '${newCp.id}', '${s.serviceId}')`).join(',')
-        await tx.$executeRawUnsafe(`INSERT INTO client_package_allowed_services (id, clientPackageId, serviceId) VALUES ${values}`)
-      }
-
-      return newCp
+      return updatedCp
     })
 
     return NextResponse.json({ clientPackage: result, message: 'Pacote renovado com sucesso' })

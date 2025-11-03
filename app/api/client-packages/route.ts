@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Apenas o dono pode vender pacotes' }, { status: 403 })
     }
 
-    const { clientId, packageId, expiresAt, overridePrice, preferredRenewalDay: prefDayRaw, allowImmediateUse, paymentMethod, paymentDate } = await request.json()
+  const { clientId, packageId, expiresAt, overridePrice, preferredRenewalDay: prefDayRaw, allowImmediateUse, paymentMethod, paymentDate, creditCycleInDays: creditCycleInDaysRaw } = await request.json()
     if (!clientId || !packageId) {
       return NextResponse.json({ message: 'clientId e packageId são obrigatórios' }, { status: 400 })
     }
@@ -56,8 +56,8 @@ export async function POST(request: NextRequest) {
         const last = await prisma.clientPackage.findFirst({
           where: { clientId, packageId },
           orderBy: { purchasedAt: 'desc' },
-          select: { preferredRenewalDay: true }
-        })
+          select: { preferredRenewalDay: true } as any
+        }) as any
         if (last?.preferredRenewalDay != null) preferredRenewalDay = last.preferredRenewalDay
       } catch {
         // fallback via SQL bruto, se necessário
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const now = getBrazilNow()
+  const now = getBrazilNow()
     // Determine start (purchasedAt) and expiresAt
     let start: Date
     if (allowImmediateUse === false && preferredRenewalDay) {
@@ -95,6 +95,14 @@ export async function POST(request: NextRequest) {
       expiresDate = null
     }
 
+    const creditCycleInDays = Number.isFinite(Number(creditCycleInDaysRaw)) && Number(creditCycleInDaysRaw) > 0
+      ? Math.floor(Number(creditCycleInDaysRaw))
+      : 30
+
+    // Datas do ciclo de créditos (não cumulativos)
+    const cycleStart = now
+    const cycleEnd = new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
+
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const cp = await tx.clientPackage.create({
         data: ({
@@ -103,6 +111,11 @@ export async function POST(request: NextRequest) {
           purchasedAt: start,
           expiresAt: expiresDate,
           preferredRenewalDay: preferredRenewalDay,
+          // Ciclo de créditos recorrentes (não‑cumulativos)
+          creditCycleInDays,
+          currentCycleStartDate: cycleStart,
+          currentCycleEndDate: cycleEnd,
+          status: 'ACTIVE',
           // Créditos unificados por pacote
           creditsTotal: Number.isFinite(Number((pkg as any).defaultCredits)) ? Math.max(parseInt(String((pkg as any).defaultCredits), 10) || 1, 1) : 1,
           usedCredits: 0
@@ -119,7 +132,7 @@ export async function POST(request: NextRequest) {
         await tx.$executeRawUnsafe(`INSERT INTO client_package_allowed_services (id, clientPackageId, serviceId) VALUES ${values}`)
       }
 
-      await tx.financialRecord.create({
+      await (tx.financialRecord as any).create({
         data: {
           tenantId: user.tenantId,
           type: 'INCOME',
@@ -131,7 +144,7 @@ export async function POST(request: NextRequest) {
           paymentMethod: paymentMethod || null,
           date: paymentDate ? new Date(paymentDate) : undefined,
           endUserId: client.id
-        }
+        } as any
       })
 
       return cp
