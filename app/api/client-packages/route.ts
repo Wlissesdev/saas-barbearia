@@ -30,7 +30,7 @@ function nextMonthPreferredDay(base: Date, day: number): Date {
   if (month > 11) { month = 0; year += 1 }
   const lastDayNextMonth = new Date(year, month + 1, 0).getDate()
   const dayClamped = Math.min(Math.max(1, Math.floor(day)), lastDayNextMonth)
-  return new Date(year, month, dayClamped, 23, 59, 59, 999)
+  return getBrazilEndOfDay(new Date(year, month, dayClamped, 23, 59, 59, 999))
 }
 
 // POST /api/client-packages - vender um pacote para um cliente
@@ -92,7 +92,11 @@ export async function POST(request: NextRequest) {
     }
 
     let expiresDate: Date | null
-    if (expiresAt) {
+    const isRecurring = ((pkg as any)?.billingType || 'PREPAID') === 'RECURRING'
+    if (isRecurring) {
+      // Recorrente não usa validade fixa
+      expiresDate = null
+    } else if (expiresAt) {
       expiresDate = new Date(expiresAt)
     } else if (preferredRenewalDay) {
       const base = pkg.validDays ? new Date(start.getTime() + pkg.validDays * 24 * 60 * 60 * 1000) : start
@@ -111,9 +115,9 @@ export async function POST(request: NextRequest) {
       : 30
 
     // Datas do ciclo de créditos (não cumulativos)
-    const cycleStart = now
+    const cycleStart = start
     // Se for RECORRENTE e existir dia preferencial, o fim do ciclo é SEMPRE o dia escolhido do PRÓXIMO MÊS
-    const isRecurring = ((pkg as any)?.billingType || 'PREPAID') === 'RECURRING'
+  // recalculado acima
     const cycleEnd = (isRecurring && preferredRenewalDay)
       ? nextMonthPreferredDay(cycleStart, preferredRenewalDay)
       : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)

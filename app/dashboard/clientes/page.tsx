@@ -122,7 +122,20 @@ export default function ClientesPage() {
   const [paymentMethodPkg, setPaymentMethodPkg] = useState<string>('')
   const [paymentDatePkg, setPaymentDatePkg] = useState<string>('')
   const [selling, setSelling] = useState(false)
-  const [clientPackagesList, setClientPackagesList] = useState<Array<{ id: string; packageId?: string; name: string; purchasedAt: string; expiresAt: string | null; creditsTotal?: number; usedCredits?: number; preferredRenewalDay?: number | null }>>([])
+  const [clientPackagesList, setClientPackagesList] = useState<Array<{
+    id: string;
+    packageId?: string;
+    name: string;
+    purchasedAt: string;
+    expiresAt: string | null;
+    creditsTotal?: number;
+    usedCredits?: number;
+    preferredRenewalDay?: number | null;
+    status?: string;
+    billingType?: 'PREPAID' | 'RECURRING';
+    currentCycleStartDate?: string | null;
+    currentCycleEndDate?: string | null;
+  }>>([])
   const [loadingClientPackages, setLoadingClientPackages] = useState(false)
   const [clientPackagesMeta, setClientPackagesMeta] = useState<{ total: number; page: number; pageSize: number; hasNext: boolean } | null>(null)
   const [clientPackagesPage, setClientPackagesPage] = useState(1)
@@ -353,7 +366,9 @@ export default function ClientesPage() {
         usedCredits: it.usedCredits,
         preferredRenewalDay: it.preferredRenewalDay,
         status: (it as any).status,
-        billingType: (it as any).billingType
+        billingType: (it as any).billingType,
+        currentCycleStartDate: (it as any).currentCycleStartDate || null,
+        currentCycleEndDate: (it as any).currentCycleEndDate || null,
       }))
       setClientPackagesList(items)
       setClientPackagesMeta(data.meta || null)
@@ -387,7 +402,9 @@ export default function ClientesPage() {
         usedCredits: it.usedCredits,
         preferredRenewalDay: it.preferredRenewalDay,
         status: (it as any).status,
-        billingType: (it as any).billingType
+        billingType: (it as any).billingType,
+        currentCycleStartDate: (it as any).currentCycleStartDate || null,
+        currentCycleEndDate: (it as any).currentCycleEndDate || null,
       }))
       setClientPackagesList(items)
       setClientPackagesMeta(data.meta || null)
@@ -1862,7 +1879,13 @@ export default function ClientesPage() {
                           </div>
                           <div className="text-[#a1a1aa] text-xs">
                             Comprado em {new Date(p.purchasedAt).toLocaleDateString('pt-BR')}
-                            {p.expiresAt ? ` • Válido até ${new Date(p.expiresAt).toLocaleDateString('pt-BR')}` : ' • Sem validade'}
+                            {((p as any).billingType === 'RECURRING')
+                              ? (p.currentCycleEndDate
+                                ? ` • Ciclo até ${new Date(p.currentCycleEndDate!).toLocaleDateString('pt-BR')}`
+                                : ' • Ciclo em aberto')
+                              : (p.expiresAt
+                                ? ` • Válido até ${new Date(p.expiresAt).toLocaleDateString('pt-BR')}`
+                                : ' • Sem validade')}
                           </div>
                           <div className="text-[#a1a1aa] text-xs">
                             Créditos: <span className="text-white font-medium">{remaining}</span>{typeof p.creditsTotal === 'number' ? ` de ${p.creditsTotal}` : ''} restantes

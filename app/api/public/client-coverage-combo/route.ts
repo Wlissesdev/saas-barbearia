@@ -75,10 +75,13 @@ export async function GET(request: NextRequest) {
     }
 
     // 2) Pacote (combo exato) com saldo
-    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number }>>`
-      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
+    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleStartDate: Date | null, currentCycleEndDate: Date | null, status: string }>>`
+      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits, currentCycleStartDate, currentCycleEndDate, status
       FROM client_packages
       WHERE clientId = ${client.id}
+        AND status = 'ACTIVE'
+        AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now})
+        AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now})
         AND (expiresAt IS NULL OR expiresAt > ${now})
     `
     let allowedRows: Array<{ clientPackageId: string, serviceId: string }> = []
@@ -107,9 +110,9 @@ export async function GET(request: NextRequest) {
     })
     if (eligible.length > 0) {
       eligible.sort((a, b) => {
-        const ax = a.expiresAt ? a.expiresAt.getTime() : Number.POSITIVE_INFINITY
-        const bx = b.expiresAt ? b.expiresAt.getTime() : Number.POSITIVE_INFINITY
-        if (ax !== bx) return ax - bx
+        const aEnd = a.expiresAt ? a.expiresAt.getTime() : (a.currentCycleEndDate ? a.currentCycleEndDate.getTime() : Number.POSITIVE_INFINITY)
+        const bEnd = b.expiresAt ? b.expiresAt.getTime() : (b.currentCycleEndDate ? b.currentCycleEndDate.getTime() : Number.POSITIVE_INFINITY)
+        if (aEnd !== bEnd) return aEnd - bEnd
         return a.purchasedAt.getTime() - b.purchasedAt.getTime()
       })
       const best = eligible[0]
@@ -117,7 +120,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         covered: true,
         coveredBy: 'package',
-        package: { id: best.id, creditsRemaining, expiresAt: best.expiresAt },
+        package: { id: best.id, creditsRemaining, expiresAt: best.expiresAt, cycleEndAt: best.currentCycleEndDate },
         message: `Coberto por pacote. Créditos restantes: ${creditsRemaining}`
       })
     }

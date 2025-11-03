@@ -143,6 +143,7 @@ export default function AgendamentoPage() {
   // Créditos de pacote (página pública)
   const [availableCredits, setAvailableCredits] = useState<number>(0)
   const [creditExpiresAt, setCreditExpiresAt] = useState<string | null>(null)
+  const [creditExpiryLabel, setCreditExpiryLabel] = useState<'cycle' | 'validity' | null>(null)
   const [creditInfoLoading, setCreditInfoLoading] = useState<boolean>(false)
   
   // Estados para formulário inteligente de cliente
@@ -910,11 +911,12 @@ export default function AgendamentoPage() {
       if (!selectedServiceId) return
       const rawPhone = customerData.phone.replace(/\D/g, '')
       if (rawPhone.length < 10) return
-      setCreditInfoLoading(true)
-  setAvailableCredits(0)
-      setCreditExpiresAt(null)
-  setIsCoveredBySubscription(false)
-  setCoverageMessage("")
+    setCreditInfoLoading(true)
+    setAvailableCredits(0)
+    setCreditExpiresAt(null)
+    setCreditExpiryLabel(null)
+    setIsCoveredBySubscription(false)
+    setCoverageMessage("")
 
       const allServiceIds = [selectedServiceId, ...((addedUpsells || []).map(u => u.id))]
       const url = new URL(`/api/public/client-coverage-combo`, window.location.origin)
@@ -935,21 +937,30 @@ export default function AgendamentoPage() {
         setCoverageMessage(data.message || 'Coberto por assinatura')
         setAvailableCredits(0)
         setCreditExpiresAt(null)
+        setCreditExpiryLabel(null)
       } else if (data.coveredBy === 'package' && data.package) {
         setAvailableCredits(Number(data.package.creditsRemaining || 0))
-        setCreditExpiresAt(data.package.expiresAt || null)
+        if (data.package.cycleEndAt) {
+          setCreditExpiresAt(data.package.cycleEndAt)
+          setCreditExpiryLabel('cycle')
+        } else {
+          setCreditExpiresAt(data.package.expiresAt || null)
+          setCreditExpiryLabel(data.package.expiresAt ? 'validity' : null)
+        }
         setIsCoveredBySubscription(false)
         setCoverageMessage("")
       } else {
         setAvailableCredits(0)
         setCreditExpiresAt(null)
+        setCreditExpiryLabel(null)
         setIsCoveredBySubscription(false)
         setCoverageMessage("")
       }
     } catch (e) {
       console.error('Erro ao buscar créditos públicos (combo):', e)
-      setAvailableCredits(0)
-      setCreditExpiresAt(null)
+  setAvailableCredits(0)
+  setCreditExpiresAt(null)
+  setCreditExpiryLabel(null)
     } finally {
       setCreditInfoLoading(false)
     }
@@ -960,8 +971,9 @@ export default function AgendamentoPage() {
     if (selectedServiceId && customerData.phone) {
       fetchPublicCredits()
     } else {
-      setAvailableCredits(0)
-      setCreditExpiresAt(null)
+  setAvailableCredits(0)
+  setCreditExpiresAt(null)
+  setCreditExpiryLabel(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedServiceId, addedUpsells.length, customerData.phone, params.slug])
@@ -2193,7 +2205,7 @@ export default function AgendamentoPage() {
                               </div>
                               {creditExpiresAt && (
                                 <div className="text-[11px] text-emerald-400/60">
-                                  Validade do pacote: {new Date(creditExpiresAt).toLocaleDateString('pt-BR')}
+                                  {(creditExpiryLabel === 'cycle') ? 'Ciclo do pacote:' : 'Validade do pacote:'} {new Date(creditExpiresAt).toLocaleDateString('pt-BR')}
                                 </div>
                               )}
                             </div>

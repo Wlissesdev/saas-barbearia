@@ -88,6 +88,7 @@ export default function AgendaPage() {
   // Créditos de pacotes: verificação e uso opcional
   const [availableCredits, setAvailableCredits] = useState<number>(0)
   const [creditExpiresAt, setCreditExpiresAt] = useState<Date | null>(null)
+  const [creditExpiryIsCycle, setCreditExpiryIsCycle] = useState<boolean>(false)
   const [creditInfoLoading, setCreditInfoLoading] = useState<boolean>(false)
   const [usePackageCredit, setUsePackageCredit] = useState<boolean>(false)
   // Assinatura/cobertura
@@ -344,6 +345,7 @@ export default function AgendaPage() {
   useEffect(() => {
     setAvailableCredits(0)
     setCreditExpiresAt(null)
+    setCreditExpiryIsCycle(false)
     setUsePackageCredit(false)
     setIsCoveredBySubscription(false)
     setCoverageMessage("")
@@ -363,6 +365,7 @@ export default function AgendaPage() {
         if (!newAppointment.endUserId || (selectedServices.length === 0 && !newAppointment.serviceId)) {
           setAvailableCredits(0)
           setCreditExpiresAt(null)
+          setCreditExpiryIsCycle(false)
           setUsePackageCredit(false)
           setIsCoveredBySubscription(false)
           setCoverageMessage("")
@@ -386,18 +389,26 @@ export default function AgendaPage() {
           setCoverageMessage(data.message || 'Coberto por assinatura')
           setAvailableCredits(0)
           setCreditExpiresAt(null)
+          setCreditExpiryIsCycle(false)
           setUsePackageCredit(false)
         } else if (data.coveredBy === 'package' && data.package) {
           setIsCoveredBySubscription(false)
           setCoverageMessage(data.message || '')
           setAvailableCredits(Number(data.package.creditsRemaining || 0))
-          setCreditExpiresAt(data.package.expiresAt ? new Date(data.package.expiresAt) : null)
+          if (data.package.cycleEndAt) {
+            setCreditExpiresAt(new Date(data.package.cycleEndAt))
+            setCreditExpiryIsCycle(true)
+          } else {
+            setCreditExpiresAt(data.package.expiresAt ? new Date(data.package.expiresAt) : null)
+            setCreditExpiryIsCycle(!!data.package.expiresAt)
+          }
           if (wasUsing) setUsePackageCredit(true)
         } else {
           setIsCoveredBySubscription(false)
           setCoverageMessage("")
           setAvailableCredits(0)
           setCreditExpiresAt(null)
+          setCreditExpiryIsCycle(false)
           setUsePackageCredit(false)
         }
       } catch (e) {
@@ -3300,7 +3311,7 @@ export default function AgendaPage() {
                                     <span className="text-xs text-[#ededed]">
                                       {creditInfoLoading ? 'Verificando créditos...'
                                         : availableCredits > 0
-                                          ? `Usar 1 crédito (${availableCredits} disponível${availableCredits>1?'s':''}${creditExpiresAt?`, validade ${creditExpiresAt.toLocaleDateString('pt-BR')}`:''})`
+                                          ? `Usar 1 crédito (${availableCredits} disponível${availableCredits>1?'s':''}${creditExpiresAt?`, ${creditExpiryIsCycle ? 'ciclo até' : 'validade'} ${creditExpiresAt.toLocaleDateString('pt-BR')}`:''})`
                                           : 'Sem créditos para este combo'}
                                     </span>
                                   </>

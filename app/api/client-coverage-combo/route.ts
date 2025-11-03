@@ -67,8 +67,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 2) Cobertura por pacote (combo exato) com saldo > 0
-    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number }>>`
-      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
+    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleEndDate: Date | null }>>`
       FROM client_packages
       WHERE clientId = ${clientId}
         AND status = 'ACTIVE'
@@ -93,7 +92,7 @@ export async function GET(request: NextRequest) {
     }
     // Verificar créditos por serviço (não cumulativos): para ser elegível, deve ter todos os serviços permitidos e com saldo por serviço
     const selectedSet = new Set(serviceIds)
-    const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number }> = []
+  const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleEndDate: Date | null }> = []
     for (const p of packagesBase) {
       const allowed = new Set(allowedMap.get(p.id) || [])
       let ok = true
@@ -112,9 +111,9 @@ export async function GET(request: NextRequest) {
     }
     if (eligible.length > 0) {
       eligible.sort((a, b) => {
-        const ax = a.expiresAt ? a.expiresAt.getTime() : Number.POSITIVE_INFINITY
-        const bx = b.expiresAt ? b.expiresAt.getTime() : Number.POSITIVE_INFINITY
-        if (ax !== bx) return ax - bx
+        const aEnd = a.expiresAt ? a.expiresAt.getTime() : (a.currentCycleEndDate ? a.currentCycleEndDate.getTime() : Number.POSITIVE_INFINITY)
+        const bEnd = b.expiresAt ? b.expiresAt.getTime() : (b.currentCycleEndDate ? b.currentCycleEndDate.getTime() : Number.POSITIVE_INFINITY)
+        if (aEnd !== bEnd) return aEnd - bEnd
         return a.purchasedAt.getTime() - b.purchasedAt.getTime()
       })
       const best = eligible[0]
@@ -122,7 +121,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         covered: true,
         coveredBy: 'package',
-        package: { id: best.id, creditsRemaining, expiresAt: best.expiresAt },
+        package: { id: best.id, creditsRemaining, expiresAt: best.expiresAt, cycleEndAt: best.currentCycleEndDate },
         message: `Coberto por pacote. Créditos restantes: ${creditsRemaining}`
       })
     }
