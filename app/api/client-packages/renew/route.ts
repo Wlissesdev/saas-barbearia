@@ -22,7 +22,14 @@ function nextOccurrenceOfDay(base: Date, day: number): Date {
 }
 
 // POST /api/client-packages/renew
-// body: { clientPackageId, paymentMethod?: import('@prisma/client').PaymentMethod, paymentDate?: string, overridePrice?: number, allowImmediateUse?: boolean }
+// body: {
+//   clientPackageId,
+//   paymentMethod?: import('@prisma/client').PaymentMethod,
+//   paymentDate?: string,
+//   overridePrice?: number,
+//   allowImmediateUse?: boolean,
+//   renewalDate?: string // data escolhida para iniciar o novo ciclo (ISO). Se informado, sobrescreve o cálculo de início
+// }
 export async function POST(request: NextRequest) {
   try {
     const user = verifyToken(request)
@@ -30,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Apenas o dono pode renovar pacotes' }, { status: 403 })
     }
 
-    const { clientPackageId, paymentMethod, paymentDate, overridePrice, allowImmediateUse } = await request.json()
+  const { clientPackageId, paymentMethod, paymentDate, overridePrice, allowImmediateUse, renewalDate } = await request.json()
     if (!clientPackageId) {
       return NextResponse.json({ message: 'clientPackageId é obrigatório' }, { status: 400 })
     }
@@ -46,18 +53,25 @@ export async function POST(request: NextRequest) {
     if (!client) return NextResponse.json({ message: 'Pacote não pertence ao seu estabelecimento' }, { status: 403 })
 
     const pkg = cp.package!
+    const cpAny = cp as any
+    if ((cpAny.billingType || 'PREPAID') === 'RECURRING') {
+      return NextResponse.json({ message: 'Este pacote é recorrente. Use "Confirmar pagamento do mês" em vez de Renovar.' }, { status: 400 })
+    }
 
-  const cpAny = cp as any
   let preferredRenewalDay = clampPreferredDay(cpAny.preferredRenewalDay)
 
     const now = getBrazilNow()
-    // Início: se allowImmediateUse true, agora; senão, se ainda vigente, começa após o término; caso contrário, agora
+    // Início do novo ciclo
     let start = now
-    if (!allowImmediateUse && cpAny.currentCycleEndDate && now <= cpAny.currentCycleEndDate) {
+    if (renewalDate) {
+      const rd = new Date(renewalDate)
+      if (!isNaN(rd.getTime())) start = rd
+    } else if (!allowImmediateUse && cpAny.currentCycleEndDate && now <= cpAny.currentCycleEndDate) {
+      // Se não for uso imediato e o ciclo atual ainda está vigente, começa após terminar
       start = new Date(cpAny.currentCycleEndDate.getTime() + 1000)
     }
 
-    // Fim do ciclo recorrente (não cumulativo)
+    // Fim do ciclo recorrente (não cumulativo) calculado a partir da data escolhida
     const creditCycleInDays = Number.isFinite(Number(cpAny.creditCycleInDays)) && Number(cpAny.creditCycleInDays) > 0
       ? Math.floor(Number(cpAny.creditCycleInDays))
       : 30

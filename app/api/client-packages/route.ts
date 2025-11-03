@@ -111,6 +111,8 @@ export async function POST(request: NextRequest) {
           purchasedAt: start,
           expiresAt: expiresDate,
           preferredRenewalDay: preferredRenewalDay,
+          // Snapshot do tipo de cobrança do plano
+          billingType: (pkg as any)?.billingType || 'PREPAID',
           // Ciclo de créditos recorrentes (não‑cumulativos)
           creditCycleInDays,
           currentCycleStartDate: cycleStart,

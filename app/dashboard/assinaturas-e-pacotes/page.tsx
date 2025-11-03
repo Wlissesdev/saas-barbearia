@@ -76,7 +76,7 @@ export default function MembershipsPage() {
   const serviceOptions = useMemo(() => (dbServices || []).map((s: any) => ({ id: s.id, name: s.name, price: Number(s.price || 0) })), [dbServices])
 
   // Formulário de Pacote (igual página antiga)
-  const [pkgForm, setPkgForm] = useState({ name: '', description: '', totalPrice: '', discount: '0', validDays: '', isActive: true, defaultCredits: '1' })
+  const [pkgForm, setPkgForm] = useState({ name: '', description: '', totalPrice: '', discount: '0', validDays: '', isActive: true, defaultCredits: '1', billingType: 'PREPAID' as 'PREPAID' | 'RECURRING' })
   // Formulário de Assinatura
   const [subForm, setSubForm] = useState({ name: '', price: '', cycleInDays: '30', isActive: true, description: '' })
   // Lista de serviços selecionados (compartilhado; para assinatura ignora quantidade)
@@ -170,7 +170,7 @@ export default function MembershipsPage() {
   }, [stats])
 
   function resetForms() {
-    setPkgForm({ name: '', description: '', totalPrice: '', discount: '0', validDays: '', isActive: true, defaultCredits: '1' })
+  setPkgForm({ name: '', description: '', totalPrice: '', discount: '0', validDays: '', isActive: true, defaultCredits: '1', billingType: 'PREPAID' })
     setSubForm({ name: '', price: '', cycleInDays: '30', isActive: true, description: '' })
     setFormServices([])
     setEditingId(null)
@@ -216,7 +216,8 @@ export default function MembershipsPage() {
       discount: String(pkg.discount ?? '0'),
       validDays: pkg.validDays != null ? String(pkg.validDays) : '',
       isActive: !!pkg.isActive,
-      defaultCredits: (pkg as any).defaultCredits != null ? String((pkg as any).defaultCredits) : '1'
+      defaultCredits: (pkg as any).defaultCredits != null ? String((pkg as any).defaultCredits) : '1',
+      billingType: ((pkg as any).billingType === 'RECURRING' ? 'RECURRING' : 'PREPAID')
     } as any)
     setFormServices((pkg.services || []).map(s => ({ serviceId: s.serviceId, quantity: 1 })))
     setIsCreateOpen(true)
@@ -264,6 +265,7 @@ export default function MembershipsPage() {
           validDays: pkgForm.validDays ? Number(pkgForm.validDays) : undefined,
           isActive: pkgForm.isActive,
           defaultCredits: pkgForm.defaultCredits ? Number(pkgForm.defaultCredits) : 1,
+          billingType: pkgForm.billingType,
           // Quantidade por serviço não é configurável: sempre 1. Créditos pertencem ao pacote (defaultCredits)
           services: selectedServices.map(s => ({ serviceId: s.serviceId, quantity: 1 }))
         }
@@ -792,7 +794,19 @@ export default function MembershipsPage() {
                   <Input type="number" value={pkgForm.validDays} onChange={e => setPkgForm(f => ({ ...f, validDays: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]"/>
                 </div>
                 <div>
-                  <Label>Créditos por pacote</Label>
+                  <Label>Tipo de Cobrança</Label>
+                  <Select value={pkgForm.billingType} onValueChange={(v: any) => setPkgForm(f => ({ ...f, billingType: v }))}>
+                    <SelectTrigger className="bg-[#27272a] border-[#3f3f46] mt-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PREPAID">Pré‑pago</SelectItem>
+                      <SelectItem value="RECURRING">Recorrente (mensal)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Créditos por ciclo</Label>
                   <Input type="number" min={1} value={pkgForm.defaultCredits} onChange={e => setPkgForm(f => ({ ...f, defaultCredits: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]"/>
                 </div>
                 <div className="flex items-center gap-2">

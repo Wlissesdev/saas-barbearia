@@ -14,6 +14,9 @@ export interface ServicePackageDto {
   discount: number
   validDays?: number | null
   isActive: boolean
+  // Novo: tipo de cobrança e créditos padrão por ciclo
+  billingType?: 'PREPAID' | 'RECURRING'
+  defaultCredits?: number
   services: PackageServiceItem[]
   _count?: { purchases: number }
 }

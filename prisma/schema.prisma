@@ -312,6 +312,9 @@ model ServicePackage {
   // Quantidade de créditos por compra deste pacote (pool unificado)
   defaultCredits Int @default(1)
 
+  // Tipo de cobrança do plano: 'RECURRING' (mensal) ou 'PREPAID' (prazo finito)
+  billingType String @default("PREPAID")
+
   // Relations
   tenantId String
   tenant   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -357,6 +360,9 @@ model ClientPackage {
   currentCycleStartDate DateTime? // Início do ciclo de créditos atual
   currentCycleEndDate   DateTime? // Fim do ciclo de créditos atual
   status                String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELED", "PENDING_PAYMENT"
+
+  // Snapshot do tipo de cobrança do plano neste contrato
+  billingType String @default("PREPAID")
 
   // Relations
   client      EndUser        @relation(fields: [clientId], references: [id], onDelete: Cascade)

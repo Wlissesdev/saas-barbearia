@@ -23,10 +23,10 @@ async function main() {
   for (const p of packages) {
     try {
       await prisma.$transaction(async (tx) => {
-        await tx.clientPackageCredit.updateMany({ where: { clientPackageId: p.id }, data: { usedCredits: 0 } })
+        // NÃO zera créditos aqui. Apenas bloqueia uso até pagamento do mês.
         await (tx.clientPackage as any).update({ where: { id: p.id }, data: { status: 'PENDING_PAYMENT' } as any })
       })
-      console.log(`[expire-package-cycles] Pacote ${p.id}: créditos zerados e status=PENDING_PAYMENT`)
+      console.log(`[expire-package-cycles] Pacote ${p.id}: status=PENDING_PAYMENT (uso bloqueado até pagamento)`)      
     } catch (e) {
       console.error(`[expire-package-cycles] Falha ao processar pacote ${p.id}`, e)
     }

@@ -118,6 +118,7 @@ export default function ClientesPage() {
   const [overridePrice, setOverridePrice] = useState<string>('')
   const [preferredRenewalDayPkg, setPreferredRenewalDayPkg] = useState<string>('')
   const [allowImmediateUsePkg, setAllowImmediateUsePkg] = useState<boolean>(true)
+  const [creditCycleInDaysPkg, setCreditCycleInDaysPkg] = useState<string>('')
   const [paymentMethodPkg, setPaymentMethodPkg] = useState<string>('')
   const [paymentDatePkg, setPaymentDatePkg] = useState<string>('')
   const [selling, setSelling] = useState(false)
@@ -144,6 +145,8 @@ export default function ClientesPage() {
   const [renewPkgDialog, setRenewPkgDialog] = useState<{ open: boolean; clientPackageId: string; packageId?: string; price: string }>({ open: false, clientPackageId: '', packageId: undefined, price: '' })
   // Novo modal unificado de renovação (com forma de pagamento)
   const [renewModal, setRenewModal] = useState<{ open: boolean; kind: 'SUBSCRIPTION'|'PACKAGE'; id: string; overridePrice: string; paymentMethod: string; paymentDate: string }>({ open: false, kind: 'SUBSCRIPTION', id: '', overridePrice: '', paymentMethod: '', paymentDate: '' })
+  // Novo: confirmar pagamento mensal para pacotes recorrentes
+  const [confirmMonthlyDialog, setConfirmMonthlyDialog] = useState<{ open: boolean; clientPackageId: string; startDate: string; paymentMethod: string; paymentDate: string }>({ open: false, clientPackageId: '', startDate: '', paymentMethod: '', paymentDate: '' })
   // Diálogos de confirmação (com estorno): assinatura e pacote
 
   useEffect(() => {
@@ -293,6 +296,7 @@ export default function ClientesPage() {
     setOverridePrice('')
     setPreferredRenewalDayPkg('')
     setAllowImmediateUsePkg(true)
+    setCreditCycleInDaysPkg('')
     setPaymentMethodPkg('')
     setPaymentDatePkg('')
     setIsSellPackageOpen(true)
@@ -338,8 +342,19 @@ export default function ClientesPage() {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       const res = await fetch(url.toString(), { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       if (!res.ok) { return }
-    const data = await res.json()
-  const items = (data.items || []).map((it: any) => ({ id: it.id, packageId: it.package?.id, name: it.package?.name || 'Pacote', purchasedAt: it.purchasedAt, expiresAt: it.expiresAt, creditsTotal: it.creditsTotal, usedCredits: it.usedCredits, preferredRenewalDay: it.preferredRenewalDay }))
+      const data = await res.json()
+      const items = (data.items || []).map((it: any) => ({
+        id: it.id,
+        packageId: it.package?.id,
+        name: it.package?.name || 'Pacote',
+        purchasedAt: it.purchasedAt,
+        expiresAt: it.expiresAt,
+        creditsTotal: it.creditsTotal,
+        usedCredits: it.usedCredits,
+        preferredRenewalDay: it.preferredRenewalDay,
+        status: (it as any).status,
+        billingType: (it as any).billingType
+      }))
       setClientPackagesList(items)
       setClientPackagesMeta(data.meta || null)
       setClientPackagesPage(page)
@@ -362,7 +377,18 @@ export default function ClientesPage() {
       const res = await fetch(url.toString(), { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       if (!res.ok) { return }
       const data = await res.json()
-      const items = (data.items || []).map((it: any) => ({ id: it.id, packageId: it.package?.id, name: it.package?.name || 'Pacote', purchasedAt: it.purchasedAt, expiresAt: it.expiresAt, creditsTotal: it.creditsTotal, usedCredits: it.usedCredits, preferredRenewalDay: it.preferredRenewalDay }))
+      const items = (data.items || []).map((it: any) => ({
+        id: it.id,
+        packageId: it.package?.id,
+        name: it.package?.name || 'Pacote',
+        purchasedAt: it.purchasedAt,
+        expiresAt: it.expiresAt,
+        creditsTotal: it.creditsTotal,
+        usedCredits: it.usedCredits,
+        preferredRenewalDay: it.preferredRenewalDay,
+        status: (it as any).status,
+        billingType: (it as any).billingType
+      }))
       setClientPackagesList(items)
       setClientPackagesMeta(data.meta || null)
       setClientPackagesPage(page)
@@ -636,7 +662,7 @@ export default function ClientesPage() {
       if (selling) return
       setSelling(true)
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      let body: { clientId: string; packageId: string; overridePrice?: number | string; paymentMethod?: string; paymentDate?: string; preferredRenewalDay?: number; allowImmediateUse?: boolean } = {
+      let body: { clientId: string; packageId: string; overridePrice?: number | string; paymentMethod?: string; paymentDate?: string; preferredRenewalDay?: number; allowImmediateUse?: boolean; creditCycleInDays?: number } = {
         clientId: selectedClient.id,
         packageId: selectedPackageId,
         overridePrice: overridePrice || undefined,
@@ -645,6 +671,7 @@ export default function ClientesPage() {
       }
       if (preferredRenewalDayPkg) body = { ...body, preferredRenewalDay: Number(preferredRenewalDayPkg) }
       body = { ...body, allowImmediateUse: Boolean(allowImmediateUsePkg) }
+      if (creditCycleInDaysPkg) body = { ...body, creditCycleInDays: Number(creditCycleInDaysPkg) }
       const res = await fetch('/api/client-packages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -1817,15 +1844,21 @@ export default function ClientesPage() {
                   {clientPackagesList.map((p) => {
                     const remaining = Math.max((Number(p.creditsTotal || 0) - Number(p.usedCredits || 0)), 0)
                     const isExpired = p.expiresAt ? new Date(p.expiresAt).getTime() < Date.now() : false
-                    const isActive = remaining > 0 && !isExpired
-                    const statusLabel = isActive ? 'Ativo' : 'Expirado'
-                    const statusClass = isActive ? 'text-emerald-400 border-emerald-600/30 bg-emerald-600/5' : 'text-[#a1a1aa] border-[#3f3f46] bg-transparent'
+                    const cpStatus = (p as any).status as string | undefined
+                    const isActive = cpStatus ? cpStatus === 'ACTIVE' : (remaining > 0 && !isExpired)
+                    const statusLabel = cpStatus === 'PENDING_PAYMENT' ? 'Pendente (pagamento)' : (isActive ? 'Ativo' : 'Expirado')
+                    const statusClass = cpStatus === 'PENDING_PAYMENT'
+                      ? 'text-amber-300 border-amber-500/30 bg-amber-600/5'
+                      : (isActive ? 'text-emerald-400 border-emerald-600/30 bg-emerald-600/5' : 'text-[#a1a1aa] border-[#3f3f46] bg-transparent')
                     return (
                       <div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm bg-[#18181b] border border-[#27272a] rounded p-2 min-w-0">
                         <div className="flex-1 sm:mr-3 min-w-0 space-y-0.5 break-words">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="text-[#ededed] font-medium truncate">{p.name}</div>
                             <span className={`text-[10px] px-2 py-0.5 rounded border ${statusClass}`}>{statusLabel}</span>
+                            {(p as any).billingType === 'RECURRING' && (
+                              <span className="text-[10px] px-2 py-0.5 rounded border bg-blue-600/10 text-blue-300 border-blue-600/30">Recorrente</span>
+                            )}
                           </div>
                           <div className="text-[#a1a1aa] text-xs">
                             Comprado em {new Date(p.purchasedAt).toLocaleDateString('pt-BR')}
@@ -1837,12 +1870,21 @@ export default function ClientesPage() {
                           </div>
                         </div>
                         <div className="flex gap-2 w-full sm:w-auto sm:flex-col items-stretch sm:items-start shrink-0 sm:min-w-[180px]">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-[#3f3f46] text-[#a1a1aa] hover:bg-[#27272a] inline-flex w-full sm:w-auto px-3 h-8 text-xs"
-                            onClick={() => setRenewModal({ open: true, kind: 'PACKAGE', id: p.id, overridePrice: '', paymentMethod: '', paymentDate: '' })}
-                          >Renovar</Button>
+                          {((p as any).billingType === 'RECURRING') ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-blue-600 text-blue-300 hover:bg-blue-600/10 inline-flex w-full sm:w-auto px-3 h-8 text-xs"
+                              onClick={() => setConfirmMonthlyDialog({ open: true, clientPackageId: p.id, startDate: '', paymentMethod: '', paymentDate: '' })}
+                            >Confirmar pagamento do mês</Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-[#3f3f46] text-[#a1a1aa] hover:bg-[#27272a] inline-flex w-full sm:w-auto px-3 h-8 text-xs"
+                              onClick={() => setRenewModal({ open: true, kind: 'PACKAGE', id: p.id, overridePrice: '', paymentMethod: '', paymentDate: '' })}
+                            >Renovar</Button>
+                          )}
                           <Button size="sm" variant="outline" className="border-red-600 text-red-400 hover:bg-red-600/10 inline-flex w-full sm:w-auto px-3 h-8 text-xs"
                             disabled={!isActive}
                             onClick={() => deactivateClientPackage(p.id)}
@@ -1860,6 +1902,61 @@ export default function ClientesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+        {/* Modal Confirmar Pagamento Mensal (pacote recorrente) */}
+        <Dialog open={confirmMonthlyDialog.open} onOpenChange={(open) => setConfirmMonthlyDialog(prev => ({ ...prev, open }))}>
+          <DialogContent className="bg-[#18181b] border-[#27272a] text-[#ededed] w-[calc(100vw-2rem)] max-w-md sm:w-full sm:max-w-lg mx-auto h-auto sm:max-h-[90vh] flex flex-col rounded-xl">
+            <DialogHeader>
+              <DialogTitle>Confirmar pagamento do mês</DialogTitle>
+              <DialogDescription>Informe (opcional) a data de início do ciclo e os dados do pagamento.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Início do ciclo (opcional)</Label>
+                  <Input type="datetime-local" value={confirmMonthlyDialog.startDate} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, startDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Forma de Pagamento</Label>
+                  <select className="w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={confirmMonthlyDialog.paymentMethod} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, paymentMethod: e.target.value }))}>
+                    <option value="" disabled>Selecione...</option>
+                    <option value="CASH">Dinheiro</option>
+                    <option value="PIX">PIX</option>
+                    <option value="CARD">Cartão</option>
+                    <option value="DEBIT">Débito</option>
+                    <option value="CREDIT">Crédito</option>
+                    <option value="TRANSFER">Transferência</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Data do Pagamento (opcional)</Label>
+                <Input type="datetime-local" value={confirmMonthlyDialog.paymentDate} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, paymentDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => setConfirmMonthlyDialog(prev => ({ ...prev, open: false }))}>Cancelar</Button>
+              <Button onClick={async () => {
+                try {
+                  if (!confirmMonthlyDialog.clientPackageId) return
+                  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
+                  const body: any = {}
+                  if (confirmMonthlyDialog.startDate) body.startDate = confirmMonthlyDialog.startDate
+                  if (confirmMonthlyDialog.paymentMethod) body.paymentMethod = confirmMonthlyDialog.paymentMethod
+                  if (confirmMonthlyDialog.paymentDate) body.paymentDate = confirmMonthlyDialog.paymentDate
+                  const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmMonthlyDialog.clientPackageId)}/confirm-monthly-payment`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
+                  })
+                  if (!res.ok) throw new Error('Falha ao confirmar pagamento mensal')
+                  await loadClientPackagesPage(1)
+                  setConfirmMonthlyDialog(prev => ({ ...prev, open: false }))
+                } catch (e) {
+                  console.error(e)
+                }
+              }} className="bg-tymer-primary hover:bg-tymer-primary/80" disabled={!confirmMonthlyDialog.paymentMethod}>Confirmar</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
       {/* Modal Renovar Plano (assinatura/pacote) com forma de pagamento */}
       <Dialog open={renewModal.open} onOpenChange={(open) => setRenewModal(prev => ({ ...prev, open }))}>
@@ -2033,7 +2130,7 @@ export default function ClientesPage() {
               <Label>Preço (opcional)</Label>
               <Input type="number" step="0.01" placeholder="Usar preço do pacote" value={overridePrice} onChange={e => setOverridePrice(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>Forma de Pagamento</Label>
                 <select className="w-full max-w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={paymentMethodPkg} onChange={(e) => setPaymentMethodPkg(e.target.value)}>
@@ -2052,6 +2149,13 @@ export default function ClientesPage() {
                 <Input type="datetime-local" value={paymentDatePkg} onChange={(e) => setPaymentDatePkg(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
               </div>
             </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Ciclo de créditos (dias)</Label>
+                  <Input type="number" min={1} placeholder="30" value={creditCycleInDaysPkg} onChange={(e) => setCreditCycleInDaysPkg(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
+                  <p className="text-xs text-[#71717a]">Se vazio, será usado 30 dias por padrão.</p>
+                </div>
+              </div>
             <div className="space-y-2">
               <Label>Dia preferencial para renovação/vencimento</Label>
               <select

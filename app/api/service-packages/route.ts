@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     ensureOwner(user.role)
 
     const body = await request.json()
-  const { name, description, totalPrice, discount, validDays, isActive, services, defaultCredits } = body || {}
+  const { name, description, totalPrice, discount, validDays, isActive, services, defaultCredits, billingType } = body || {}
 
     if (!name || !totalPrice || !Array.isArray(services) || services.length === 0) {
       return NextResponse.json({ message: 'Nome, preço total e ao menos um serviço são obrigatórios' }, { status: 400 })
@@ -62,6 +62,8 @@ export async function POST(request: NextRequest) {
         isActive: typeof isActive === 'boolean' ? isActive : true,
         // Campo novo pode não existir no client gerado ainda
         defaultCredits: defaultCredits != null ? parseInt(String(defaultCredits)) : undefined,
+        // Tipo de cobrança do plano
+        billingType: billingType === 'RECURRING' ? 'RECURRING' : 'PREPAID',
         tenantId: user.tenantId,
         services: {
           create: services.map((s: any) => ({ serviceId: s.serviceId, quantity: parseInt(String(s.quantity || 1)) }))
@@ -87,7 +89,7 @@ export async function PUT(request: NextRequest) {
     ensureOwner(user.role)
 
     const body = await request.json()
-  const { id, name, description, totalPrice, discount, validDays, isActive, services, defaultCredits } = body || {}
+  const { id, name, description, totalPrice, discount, validDays, isActive, services, defaultCredits, billingType } = body || {}
     if (!id) {
       return NextResponse.json({ message: 'ID do pacote é obrigatório' }, { status: 400 })
     }
@@ -109,7 +111,8 @@ export async function PUT(request: NextRequest) {
           validDays: validDays != null ? parseInt(String(validDays)) : undefined,
           isActive,
           // Campo novo pode não existir no client gerado ainda
-          defaultCredits: defaultCredits != null ? parseInt(String(defaultCredits)) : undefined
+          defaultCredits: defaultCredits != null ? parseInt(String(defaultCredits)) : undefined,
+          billingType: billingType === 'RECURRING' ? 'RECURRING' : undefined
         } as any)
       })
 
