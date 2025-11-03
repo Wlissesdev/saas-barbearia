@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
       JOIN end_users eu ON eu.id = cp.clientId
       WHERE eu.tenantId = ${tenantId}
         AND (cp.expiresAt IS NULL OR cp.expiresAt > ${now})
+        AND (cp.status IS NULL OR cp.status = 'ACTIVE')
     `
     const activePackagesCount = activePkgRows.filter(r => (Number(r.creditsTotal || 0) - Number(r.usedCredits || 0)) > 0).length
 
@@ -131,7 +132,18 @@ export async function GET(request: NextRequest) {
     // Fallback: if recordSource is null (legacy), fall back to category contains
     const revenueSubscriptions = sum(finRows, r => isSubIncomeBySource(r) || (r.type === 'INCOME' && !r.recordSource && (r.category || '').toLowerCase().includes('assin')))
     const revenuePackages = sum(finRows, r => isPkgIncomeBySource(r) || (r.type === 'INCOME' && !r.recordSource && (r.category || '').toLowerCase().includes('pacote')))
-    const refunds = sum(finRows, r => r.type === 'EXPENSE' && ((r.category || '').toLowerCase().includes('estorno') || (typeof r.recordSource === 'string' && r.recordSource.toLowerCase().includes('refund'))))
+    // Refunds: somar tanto despesas de estorno (legado) quanto receitas negativas marcadas como refund (novo padrão)
+    const refundsExpense = sum(
+      finRows,
+      r => r.type === 'EXPENSE' && ((r.category || '').toLowerCase().includes('estorno') || (typeof r.recordSource === 'string' && r.recordSource.toLowerCase().includes('refund')))
+    )
+    const refundsNegativeIncome = finRows
+      .filter(r => r.type === 'INCOME' && Number(r.amount || 0) < 0 && (
+        (typeof r.recordSource === 'string' && r.recordSource.toLowerCase().includes('refund')) ||
+        (r.category || '').toLowerCase().includes('estorno')
+      ))
+      .reduce((acc, r) => acc + Math.abs(Number(r.amount || 0)), 0)
+    const refunds = refundsExpense + refundsNegativeIncome
     const netRevenue = revenueSubscriptions + revenuePackages - refunds
 
     // Quebra por forma de pagamento (somente receitas de planos - assinaturas e pacotes - por recordSource)
