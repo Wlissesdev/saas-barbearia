@@ -55,8 +55,7 @@ export async function GET(request: NextRequest) {
           set.add(row.serviceId)
           byPlan.set(row.planId, set)
         }
-        for (const pid of ids) {
-          const set = byPlan.get(pid) || new Set<string>()
+        for (const [pid, set] of byPlan.entries()) {
           if (serviceIds.every(id => set.has(id))) {
             return NextResponse.json({ covered: true, coveredBy: 'subscription', subscription: { planId: pid }, message: 'Coberto pela assinatura' })
           }
@@ -66,8 +65,9 @@ export async function GET(request: NextRequest) {
       // Ignora e segue para checagem de pacotes
     }
 
-    // 2) Cobertura por pacote (combo exato) com saldo > 0
-    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleEndDate: Date | null }>>`
+    // 2) Cobertura por pacote (combo exato) com saldo > 0 (pool unificado)
+    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleStartDate: Date | null, currentCycleEndDate: Date | null }>>`
+      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits, currentCycleStartDate, currentCycleEndDate
       FROM client_packages
       WHERE clientId = ${clientId}
         AND status = 'ACTIVE'
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
     if (packagesBase.length > 0) {
       const ids = packagesBase.map(p => p.id)
       const placeholders = ids.map(() => '?').join(',')
-      allowedRows = await prisma.$queryRawUnsafe(
+      allowedRows = await prisma.$queryRawUnsafe<Array<{ clientPackageId: string, serviceId: string }>>(
         `SELECT clientPackageId, serviceId FROM client_package_allowed_services WHERE clientPackageId IN (${placeholders})`,
         ...ids
       )
@@ -90,24 +90,17 @@ export async function GET(request: NextRequest) {
       arr.push(row.serviceId)
       allowedMap.set(row.clientPackageId, arr)
     }
-    // Verificar créditos por serviço (não cumulativos): para ser elegível, deve ter todos os serviços permitidos e com saldo por serviço
     const selectedSet = new Set(serviceIds)
-  const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleEndDate: Date | null }> = []
+    const eligible: Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleEndDate: Date | null }> = []
     for (const p of packagesBase) {
-      const allowed = new Set(allowedMap.get(p.id) || [])
+      const allowed = allowedMap.get(p.id) || []
+      if (allowed.length !== serviceIds.length) continue
+      const allowedSet = new Set(allowed)
       let ok = true
-      for (const id of selectedSet) {
-        if (!allowed.has(id)) { ok = false; break }
-      }
+      for (const sid of selectedSet) { if (!allowedSet.has(sid)) { ok = false; break } }
       if (!ok) continue
-      // Checar saldo por serviço
-      const credits = await prisma.clientPackageCredit.findMany({ where: { clientPackageId: p.id, serviceId: { in: serviceIds } }, select: { serviceId: true, totalCredits: true, usedCredits: true } })
-      const byId = new Map(credits.map(c => [c.serviceId, c]))
-      for (const sid of serviceIds) {
-        const c = byId.get(sid)
-        if (!c || (c.totalCredits || 0) <= (c.usedCredits || 0)) { ok = false; break }
-      }
-      if (ok) eligible.push(p)
+      const creditsRemaining = (Number(p.creditsTotal || 0) - Number(p.usedCredits || 0))
+      if (creditsRemaining > 0) eligible.push(p)
     }
     if (eligible.length > 0) {
       eligible.sort((a, b) => {
