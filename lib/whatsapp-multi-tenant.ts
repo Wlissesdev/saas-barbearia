@@ -22,14 +22,22 @@ export async function sendMultiTenantWhatsAppMessage(messageData: MultiTenantWha
       console.log(`📝 Tipo: ${messageData.type}`)
     }
 
-    // Evolution API configuration from environment
-    const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL
-    const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
+    // Evolution API configuration from environment (com fallback aos nomes alternativos)
+    let EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || process.env.WHATSAPP_EVOLUTION_API_URL
+    const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || process.env.WHATSAPP_EVOLUTION_API_KEY
 
     if (process.env.NODE_ENV === 'development') {
       console.log(`🔍 [MULTI-TENANT] URLs configuradas:`)
       console.log(`📡 EVOLUTION_API_URL: ${EVOLUTION_API_URL}`)
       console.log(`🔑 EVOLUTION_API_KEY: ${EVOLUTION_API_KEY ? 'Definida' : 'Não definida'}`)
+    }
+
+    // Em desenvolvimento local, se a URL apontar para o hostname do Docker, tentar usar localhost
+    if (process.env.NODE_ENV !== 'production' && EVOLUTION_API_URL?.includes('evolution_api_evolution-api')) {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔧 [MULTI-TENANT] URL Docker detectada em DEV; usando localhost para facilitar testes locais')
+      }
+      EVOLUTION_API_URL = EVOLUTION_API_URL.replace('evolution_api_evolution-api', 'localhost')
     }
 
     if (!EVOLUTION_API_URL || !EVOLUTION_API_KEY) {
