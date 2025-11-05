@@ -49,9 +49,12 @@ function runSendTrialReminders() {
                     continue;
                 const subscriptionEnd = tenant.subscriptionEnd;
                 const diffMs = subscriptionEnd.getTime() - now.getTime();
-                const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-                // Dia 15 (último dia): quando resta menos de 1 dia mas ainda não expirou
-                if (daysLeft <= 0 && diffMs > 0) {
+                const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+                // Precisão por janelas:
+                // - Último dia: 0 < diff <= 24h
+                // - Faltam 2 dias: 24h < diff <= 48h
+                if (diffMs > 0 && diffMs <= ONE_DAY_MS) {
+                    // Dia 15 (último dia)
                     console.log(`⏰ Último dia de trial: ${tenant.name} (${tenant.email})`);
                     try {
                         yield (0, email_1.sendTrialReminderEmail)(tenant.name, tenant.email, 0);
@@ -62,8 +65,8 @@ function runSendTrialReminders() {
                         console.error(`❌ Erro ao enviar email de último dia para ${tenant.email}:`, error);
                     }
                 }
-                // Dia 13 (faltam 2 dias): quando restam exatamente 2 dias
-                else if (daysLeft === 2) {
+                else if (diffMs > ONE_DAY_MS && diffMs <= ONE_DAY_MS * 2) {
+                    // Dia 13 (faltam 2 dias)
                     console.log(`⚠️ Faltam 2 dias de trial: ${tenant.name} (${tenant.email})`);
                     try {
                         yield (0, email_1.sendTrialReminderEmail)(tenant.name, tenant.email, 2);
