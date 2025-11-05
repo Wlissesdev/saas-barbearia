@@ -295,9 +295,9 @@ export default function AgendamentoPage() {
         // Limpar cache anterior
         setDayAvailability({})
         
-        // Verificar TODOS os 30 dias que são exibidos ao usuário
+        // Verificar TODOS os 14 dias que são exibidos ao usuário
         const promises = []
-        for (let i = 0; i < 30; i++) {
+        for (let i = 0; i < 14; i++) {
           const date = new Date()
           date.setDate(date.getDate() + i)
           const dateString = toBrazilDateString(date)
@@ -1539,9 +1539,9 @@ export default function AgendamentoPage() {
                     Escolha a data
                   </h3>
                   
-                  {/* Seletor de data simples */}
+                  {/* Seletor de data simples (2 semanas = 14 dias) */}
                   <div className="space-y-3">
-                    {Array.from({ length: 30 }, (_, i) => {
+                    {Array.from({ length: 14 }, (_, i) => {
                       const date = new Date()
                       date.setDate(date.getDate() + i)
                       const dateString = toBrazilDateString(date)
