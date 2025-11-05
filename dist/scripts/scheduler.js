@@ -12,6 +12,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+// Carrega variáveis de ambiente quando disponível (útil fora de containers/PM2)
+try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require('dotenv').config();
+}
+catch (_a) {
+    // ignorar se dotenv não estiver presente no ambiente de produção
+}
 const node_cron_1 = __importDefault(require("node-cron"));
 const whatsapp_reminders_cron_1 = require("./whatsapp-reminders-cron");
 const whatsapp_instance_gc_1 = require("./whatsapp-instance-gc");

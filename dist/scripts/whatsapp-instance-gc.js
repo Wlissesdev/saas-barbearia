@@ -35,9 +35,10 @@ function cleanupOrphanedInstances() {
                     whatsapp_instance_name: true
                 }
             });
+            // Normalizamos os nomes (trim/lowercase) para comparação robusta
             const validInstances = new Set(tenantsWithInstance
                 .filter(t => t.whatsapp_instance_name)
-                .map(t => t.whatsapp_instance_name));
+                .map(t => (t.whatsapp_instance_name || '').trim().toLowerCase()));
             console.log(`[GARBAGE-COLLECTOR] 📊 Encontradas ${validInstances.size} instâncias válidas no banco de dados:`);
             tenantsWithInstance.forEach(tenant => {
                 console.log(`[GARBAGE-COLLECTOR]   - ${tenant.whatsapp_instance_name} (${tenant.businessName})`);
@@ -64,13 +65,35 @@ function cleanupOrphanedInstances() {
             let orphanCount = 0;
             let deletedCount = 0;
             let errorCount = 0;
+            // Função utilitária para extrair o nome da instância considerando diferentes formatos da Evolution API
+            const extractInstanceName = (it) => {
+                if (!it)
+                    return undefined;
+                // Formato 1: { instance: { instanceName: 'foo', ... } }
+                const nested = it.instance && typeof it.instance === 'object' ? it.instance.instanceName : undefined;
+                if (nested)
+                    return nested;
+                // Formato 2: { instance: 'foo', ... }
+                if (typeof it.instance === 'string')
+                    return it.instance;
+                // Formato 3: { instanceName: 'foo', ... }
+                if (typeof it.instanceName === 'string')
+                    return it.instanceName;
+                // Possíveis chaves alternativas
+                if (typeof it.name === 'string')
+                    return it.name;
+                if (typeof it.key === 'string')
+                    return it.key;
+                return undefined;
+            };
             for (const evolutionInstance of allEvolutionInstances) {
-                const instanceName = (_a = evolutionInstance.instance) === null || _a === void 0 ? void 0 : _a.instanceName;
+                const instanceName = extractInstanceName(evolutionInstance);
                 if (!instanceName) {
                     console.warn('[GARBAGE-COLLECTOR] ⚠️ Instância sem nome encontrada, pulando...');
                     continue;
                 }
-                if (!validInstances.has(instanceName)) {
+                const normalized = instanceName.trim().toLowerCase();
+                if (!validInstances.has(normalized)) {
                     orphanCount++;
                     console.log(`[GARBAGE-COLLECTOR] 🗑️ Instância órfã encontrada: "${instanceName}". Removendo...`);
                     try {
