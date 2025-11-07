@@ -286,7 +286,8 @@ model ClientSubscription {
   endDate   DateTime
   // Dia do mês preferido para renovação (1-31)
   preferredRenewalDay Int?
-  status    String           @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELED"
+  // Status de pagamento (regime de caixa): PENDING, PAID, OVERDUE
+  paymentStatus String @default("PENDING") // PENDING, PAID, OVERDUE
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
@@ -359,7 +360,8 @@ model ClientPackage {
   creditCycleInDays     Int?      @default(30) // Duração do ciclo (ex: 30 dias)
   currentCycleStartDate DateTime? // Início do ciclo de créditos atual
   currentCycleEndDate   DateTime? // Fim do ciclo de créditos atual
-  status                String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELED", "PENDING_PAYMENT"
+  // Status de pagamento (regime de caixa): PENDING, PAID, OVERDUE
+  paymentStatus         String    @default("PENDING") // PENDING, PAID, OVERDUE
 
   // Snapshot do tipo de cobrança do plano neste contrato
   billingType String @default("PREPAID")

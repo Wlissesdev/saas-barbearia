@@ -81,15 +81,15 @@ export async function GET(request: NextRequest) {
           lastVisit: true,
           // Inclusões para status de fidelização
           clientSubscriptions: {
-            where: { status: 'ACTIVE' },
             orderBy: { endDate: 'desc' },
             take: 1,
-            select: {
+            select: ({
               id: true,
               endDate: true,
-              status: true,
+              // @ts-ignore campo no banco
+              paymentStatus: true,
               planId: true,
-            }
+            } as any)
           },
           clientPackages: {
             // Observação: Prisma não permite comparação direta entre campos (usedCredits < totalCredits)
@@ -102,6 +102,8 @@ export async function GET(request: NextRequest) {
               expiresAt: true,
               creditsTotal: true,
               usedCredits: true,
+              // @ts-ignore campo no banco
+              paymentStatus: true,
             } as any)
           }
         }
@@ -126,15 +128,15 @@ export async function GET(request: NextRequest) {
           lastVisit: true,
           // Inclusões para status de fidelização
           clientSubscriptions: {
-            where: { status: 'ACTIVE' },
             orderBy: { endDate: 'desc' },
             take: 1,
-            select: {
+            select: ({
               id: true,
               endDate: true,
-              status: true,
+              // @ts-ignore campo no banco
+              paymentStatus: true,
               planId: true,
-            }
+            } as any)
           },
           clientPackages: {
             // Observação: Prisma não permite comparação direta entre campos (usedCredits < totalCredits)
@@ -146,6 +148,8 @@ export async function GET(request: NextRequest) {
               expiresAt: true,
               creditsTotal: true,
               usedCredits: true,
+              // @ts-ignore campo no banco
+              paymentStatus: true,
             } as any)
           }
         }

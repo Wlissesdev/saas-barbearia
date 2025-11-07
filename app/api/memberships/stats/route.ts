@@ -28,7 +28,10 @@ export async function GET(request: NextRequest) {
       SELECT cs.planId as planId, sp.name as planName, sp.price as planPrice
       FROM client_subscriptions cs
       JOIN subscription_plans sp ON sp.id = cs.planId
-      WHERE cs.status = 'ACTIVE' AND sp.tenantId = ${tenantId}
+      WHERE sp.tenantId = ${tenantId}
+        AND cs.paymentStatus IN ('PENDING','PAID','OVERDUE')
+        AND cs.startDate <= ${now}
+        AND cs.endDate >= ${now}
     `
     const activeSubscriptionsCount = subsRows.length
     const mrr = subsRows.reduce((sum, r) => sum + Number(r.planPrice || 0), 0)
@@ -55,7 +58,6 @@ export async function GET(request: NextRequest) {
       FROM client_subscriptions cs
       JOIN subscription_plans sp ON sp.id = cs.planId
       WHERE sp.tenantId = ${tenantId}
-        AND cs.status IN ('EXPIRED','CANCELED')
         AND cs.endDate >= ${firstOfMonth} AND cs.endDate <= ${now}
     `
     const totalAtStart = Number(totalAtStartRows[0]?.c || 0)
@@ -68,8 +70,10 @@ export async function GET(request: NextRequest) {
       FROM client_packages cp
       JOIN end_users eu ON eu.id = cp.clientId
       WHERE eu.tenantId = ${tenantId}
+        AND cp.paymentStatus = 'PAID'
+        AND (cp.currentCycleStartDate IS NULL OR cp.currentCycleStartDate <= ${now})
+        AND (cp.currentCycleEndDate IS NULL OR cp.currentCycleEndDate >= ${now})
         AND (cp.expiresAt IS NULL OR cp.expiresAt > ${now})
-        AND (cp.status IS NULL OR cp.status = 'ACTIVE')
     `
     const activePackagesCount = activePkgRows.filter(r => (Number(r.creditsTotal || 0) - Number(r.usedCredits || 0)) > 0).length
 
@@ -117,39 +121,52 @@ export async function GET(request: NextRequest) {
     const creditsUsedThisMonth = Number(creditsUsedRows[0]?.c || 0)
 
     // ---------------------------
-    // Financeiro (mês corrente)
+    // Gestão de Caixa (mês corrente)
     // ---------------------------
-    const finRows = await prisma.$queryRaw<Array<{ category: string | null; type: string; amount: any; recordSource: string | null; paymentMethod: string | null }>>`
-      SELECT fr.category, fr.type, fr.amount, fr.recordSource, fr.paymentMethod
+    // 1) Faturamento Recebido (caixa): receitas de planos por recordSource no período
+    const finRows = await prisma.$queryRaw<Array<{ type: string; amount: any; recordSource: string | null; paymentMethod: string | null }>>`
+      SELECT fr.type, fr.amount, fr.recordSource, fr.paymentMethod
       FROM financial_records fr
       WHERE fr.tenantId = ${tenantId}
         AND fr.date >= ${periodFrom}
         AND fr.date <= ${periodTo}
     `
-    const sum = (items: typeof finRows, where: (r: any) => boolean) => items.filter(where).reduce((acc, r) => acc + Number(r.amount || 0), 0)
     const isSubIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'SUBSCRIPTION_SALE_INCOME' || r.recordSource === 'SUBSCRIPTION_RENEWAL_INCOME')
     const isPkgIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'PACKAGE_SALE_INCOME' || r.recordSource === 'PACKAGE_RENEWAL_INCOME')
-    // Fallback: if recordSource is null (legacy), fall back to category contains
-    const revenueSubscriptions = sum(finRows, r => isSubIncomeBySource(r) || (r.type === 'INCOME' && !r.recordSource && (r.category || '').toLowerCase().includes('assin')))
-    const revenuePackages = sum(finRows, r => isPkgIncomeBySource(r) || (r.type === 'INCOME' && !r.recordSource && (r.category || '').toLowerCase().includes('pacote')))
-    // Refunds: somar tanto despesas de estorno (legado) quanto receitas negativas marcadas como refund (novo padrão)
-    const refundsExpense = sum(
-      finRows,
-      r => r.type === 'EXPENSE' && ((r.category || '').toLowerCase().includes('estorno') || (typeof r.recordSource === 'string' && r.recordSource.toLowerCase().includes('refund')))
-    )
-    const refundsNegativeIncome = finRows
-      .filter(r => r.type === 'INCOME' && Number(r.amount || 0) < 0 && (
-        (typeof r.recordSource === 'string' && r.recordSource.toLowerCase().includes('refund')) ||
-        (r.category || '').toLowerCase().includes('estorno')
-      ))
-      .reduce((acc, r) => acc + Math.abs(Number(r.amount || 0)), 0)
-    const refunds = refundsExpense + refundsNegativeIncome
-    const netRevenue = revenueSubscriptions + revenuePackages - refunds
+    const receivedRevenue = finRows.filter(r => isSubIncomeBySource(r) || isPkgIncomeBySource(r)).reduce((acc, r) => acc + Number(r.amount || 0), 0)
 
-    // Quebra por forma de pagamento (somente receitas de planos - assinaturas e pacotes - por recordSource)
-    const paymentRows = finRows.filter((r) => isSubIncomeBySource(r) || isPkgIncomeBySource(r))
+    // 2) Faturamento Previsível (contratos ativos no mês): soma de preços de pacotes/assinaturas com paymentStatus em ('PENDING','PAID','OVERDUE')
+    const previsivelSubRows = await prisma.$queryRaw<Array<{ price: any }>>`
+      SELECT sp.price as price
+      FROM client_subscriptions cs
+      JOIN subscription_plans sp ON sp.id = cs.planId
+      WHERE sp.tenantId = ${tenantId}
+        AND cs.paymentStatus IN ('PENDING','PAID','OVERDUE')
+        AND cs.startDate <= ${periodTo}
+        AND cs.endDate >= ${periodFrom}
+    `
+    const previsivelPkgRows = await prisma.$queryRaw<Array<{ totalPrice: any }>>`
+      SELECT p.totalPrice as totalPrice
+      FROM client_packages cp
+      JOIN end_users eu ON eu.id = cp.clientId
+      JOIN service_packages p ON p.id = cp.packageId
+      WHERE eu.tenantId = ${tenantId}
+        AND cp.paymentStatus IN ('PENDING','PAID','OVERDUE')
+        AND (
+          (cp.billingType = 'RECURRING' AND cp.currentCycleStartDate IS NOT NULL AND cp.currentCycleEndDate IS NOT NULL AND cp.currentCycleStartDate <= ${periodTo} AND cp.currentCycleEndDate >= ${periodFrom})
+          OR
+          (cp.billingType = 'PREPAID' AND cp.purchasedAt >= ${periodFrom} AND cp.purchasedAt <= ${periodTo})
+        )
+    `
+    const faturamentoPrevisivel = previsivelSubRows.reduce((s, r) => s + Number(r.price || 0), 0) + previsivelPkgRows.reduce((s, r) => s + Number(r.totalPrice || 0), 0)
+
+    const faturamentoRecebido = receivedRevenue
+    const faturamentoAReceber = Math.max(0, faturamentoPrevisivel - faturamentoRecebido)
+
+    // Quebra por forma de pagamento (somente receitas de planos)
     const paymentsByMethodMap = new Map<string, number>()
-    for (const r of paymentRows) {
+    for (const r of finRows) {
+      if (!(isSubIncomeBySource(r) || isPkgIncomeBySource(r))) continue
       const key = (r.paymentMethod || 'UNKNOWN').toString()
       paymentsByMethodMap.set(key, (paymentsByMethodMap.get(key) || 0) + Number(r.amount || 0))
     }
@@ -164,11 +181,10 @@ export async function GET(request: NextRequest) {
       packageSalesThisMonth,
       creditsUsedThisMonth,
       retentionRate,
-      financialSummary: {
-        revenueSubscriptions,
-        revenuePackages,
-        refunds,
-        netRevenue
+      caixa: {
+        faturamentoPrevisivel,
+        faturamentoRecebido,
+        faturamentoAReceber
       },
       paymentsByMethod
     })

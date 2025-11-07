@@ -94,41 +94,26 @@ export async function POST(request: NextRequest) {
 
     const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(pkg.totalPrice)
     const result = await prisma.$transaction(async (tx) => {
-      // Zerar créditos por serviço deste pacote
+      // Renovação lógica: não reconhecer receita aqui (regime de caixa). Apenas preparar novo ciclo e manter pendente até confirmação.
       await tx.clientPackageCredit.updateMany({ where: { clientPackageId: cp.id }, data: { usedCredits: 0 } })
 
-      // Atualizar ciclo do pacote atual (não cria novo registro)
       const updatedCp = await (tx.clientPackage as any).update({
         where: { id: cp.id },
         data: {
           currentCycleStartDate: cycleStart,
           currentCycleEndDate: cycleEnd,
-          status: 'ACTIVE',
+          paymentStatus: 'PENDING',
           expiresAt: expiresDate,
           preferredRenewalDay,
           usedCredits: 0
         } as any
       })
-
-      await (tx.financialRecord as any).create({
-        data: {
-          tenantId: user.tenantId,
-          type: 'INCOME',
-          amount: priceToCharge,
-          description: `Renovação de pacote: ${pkg.name} para ${client.name}`,
-          category: 'Pacotes de Serviços',
-          reference: `clientPackage:${cp.id}:renewal`,
-          recordSource: 'PACKAGE_RENEWAL_INCOME',
-          paymentMethod: paymentMethod || null,
-          date: paymentDate ? new Date(paymentDate) : undefined,
-          endUserId: client.id
-        } as any
-      })
+      // Receita só na confirmação de pagamento (/confirm-payment)
 
       return updatedCp
     })
 
-    return NextResponse.json({ clientPackage: result, message: 'Pacote renovado com sucesso' })
+  return NextResponse.json({ clientPackage: result, message: 'Renovação registrada. Aguarda confirmação de pagamento.' })
   } catch (error: any) {
     console.error('Erro ao renovar pacote:', error)
     const status = error?.status || (error?.message?.includes('Token') ? 401 : 500)

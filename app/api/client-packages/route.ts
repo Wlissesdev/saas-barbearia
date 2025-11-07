@@ -136,7 +136,8 @@ export async function POST(request: NextRequest) {
           creditCycleInDays,
           currentCycleStartDate: cycleStart,
           currentCycleEndDate: cycleEnd,
-          status: 'ACTIVE',
+          // Regime de caixa: marcar como pendente até confirmação do pagamento
+          paymentStatus: 'PENDING',
           // Créditos unificados por pacote
           creditsTotal: Number.isFinite(Number((pkg as any).defaultCredits)) ? Math.max(parseInt(String((pkg as any).defaultCredits), 10) || 1, 1) : 1,
           usedCredits: 0
@@ -153,20 +154,7 @@ export async function POST(request: NextRequest) {
         await tx.$executeRawUnsafe(`INSERT INTO client_package_allowed_services (id, clientPackageId, serviceId) VALUES ${values}`)
       }
 
-      await (tx.financialRecord as any).create({
-        data: {
-          tenantId: user.tenantId,
-          type: 'INCOME',
-          amount: priceToCharge,
-          description: `Venda de pacote: ${pkg.name} para ${client.name}`,
-          category: 'Pacotes de Serviços',
-          reference: `clientPackage:${cp.id}`,
-          recordSource: 'PACKAGE_SALE_INCOME',
-          paymentMethod: paymentMethod || null,
-          date: paymentDate ? new Date(paymentDate) : undefined,
-          endUserId: client.id
-        } as any
-      })
+      // Regime de caixa: NÃO criar FinancialRecord neste momento (somente na confirmação de pagamento)
 
       return cp
     })

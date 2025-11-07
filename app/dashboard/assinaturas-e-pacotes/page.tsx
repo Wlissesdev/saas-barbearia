@@ -421,40 +421,40 @@ export default function MembershipsPage() {
         </div>
       </div>
 
-      {/* Cards financeiros (refletem o período selecionado) */}
+      {/* Gestão de Caixa: Previsível / Recebido / A Receber */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Receita Assinaturas</CardTitle>
+            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Faturamento Previsível (mês)</CardTitle>
             <DollarSign className="h-4 w-4 text-tymer-icon flex-shrink-0" />
           </CardHeader>
           <CardContent>
             <div className="text-lg sm:text-xl font-bold text-[#ededed] mb-1 truncate">
-              {loadingStats ? <Skeleton className="h-6 w-24 bg-[#2a2a2e]"/> : formatPrice(stats?.financialSummary?.revenueSubscriptions || 0)}
+              {loadingStats ? <Skeleton className="h-6 w-24 bg-[#2a2a2e]"/> : formatPrice(stats?.caixa?.faturamentoPrevisivel || 0)}
             </div>
             {periodLabel && <div className="text-xs text-[#71717a]">Período: {periodLabel}</div>}
           </CardContent>
         </Card>
         <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Receita Pacotes</CardTitle>
-            <PackageIcon className="h-4 w-4 text-tymer-icon flex-shrink-0" />
+            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Faturamento Recebido (mês)</CardTitle>
+            <DollarSign className="h-4 w-4 text-tymer-icon flex-shrink-0" />
           </CardHeader>
           <CardContent>
             <div className="text-lg sm:text-xl font-bold text-[#ededed] mb-1 truncate">
-              {loadingStats ? <Skeleton className="h-6 w-24 bg-[#2a2a2e]"/> : formatPrice(stats?.financialSummary?.revenuePackages || 0)}
+              {loadingStats ? <Skeleton className="h-6 w-24 bg-[#2a2a2e]"/> : formatPrice(stats?.caixa?.faturamentoRecebido || 0)}
             </div>
             {periodLabel && <div className="text-xs text-[#71717a]">Período: {periodLabel}</div>}
           </CardContent>
         </Card>
         <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Estornos</CardTitle>
+            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Faturamento a Receber</CardTitle>
             <DollarSign className="h-4 w-4 text-tymer-icon flex-shrink-0" />
           </CardHeader>
           <CardContent>
             <div className="text-lg sm:text-xl font-bold text-[#ededed] mb-1 truncate">
-              {loadingStats ? <Skeleton className="h-6 w-20 bg-[#2a2a2e]"/> : formatPrice(stats?.financialSummary?.refunds || 0)}
+              {loadingStats ? <Skeleton className="h-6 w-24 bg-[#2a2a2e]"/> : formatPrice(stats?.caixa?.faturamentoAReceber || 0)}
             </div>
             {periodLabel && <div className="text-xs text-[#71717a]">Período: {periodLabel}</div>}
           </CardContent>

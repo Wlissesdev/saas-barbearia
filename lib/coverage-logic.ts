@@ -45,7 +45,7 @@ export async function resolveCoverageForServices(
       FROM client_subscriptions cs
       JOIN subscription_plans sp ON sp.id = cs.planId AND sp.isActive = 1 AND sp.tenantId = ${tenantId}
       WHERE cs.clientId = ${clientId}
-        AND cs.status = 'ACTIVE'
+        AND cs.paymentStatus = 'PAID'
         AND cs.startDate <= ${now}
         AND cs.endDate >= ${now}
     ` as Array<{ planId: string }>
@@ -79,6 +79,9 @@ export async function resolveCoverageForServices(
       SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
       FROM client_packages
       WHERE clientId = ${clientId}
+        AND paymentStatus = 'PAID'
+        AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now})
+        AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now})
         AND (expiresAt IS NULL OR expiresAt > ${now})
     ` as Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number }>
     if (packagesBase.length > 0) {

@@ -48,12 +48,14 @@ interface Client {
     endDate: string | null
     status: string
     planId?: string
+    paymentStatus?: 'PENDING' | 'PAID' | 'OVERDUE'
   }>
   clientPackages?: Array<{
     id: string
     expiresAt: string | null
     creditsTotal?: number
     usedCredits?: number
+    paymentStatus?: 'PENDING' | 'PAID' | 'OVERDUE'
   }>
   // ✅ Appointments apenas para exibição de histórico (não para cálculos)
   appointments?: Array<{
@@ -66,7 +68,6 @@ interface Client {
     }>
   }>
 }
-
 interface ClientSubscriptionInfo {
   id: string
   planId?: string
@@ -74,6 +75,7 @@ interface ClientSubscriptionInfo {
   startDate: string
   endDate: string
   status: string
+      paymentStatus?: 'PENDING' | 'PAID' | 'OVERDUE'
   preferredRenewalDay?: number | null
 }
 
@@ -753,45 +755,17 @@ export default function ClientesPage() {
   // ==========================
   type MemberStatus = 'GREEN' | 'YELLOW' | 'RED' | 'NONE'
   const getMembershipStatus = (client: Client): { status: MemberStatus; dueDate: Date | null; source: 'SUBSCRIPTION' | 'PACKAGE' | 'NONE'; diffDays: number | null } => {
-    const now = new Date()
+    // Nova regra (regime de caixa): priorizar paymentStatus
     const sub = client.clientSubscriptions?.[0]
     const pkg = client.clientPackages?.[0]
+    const subPS = sub?.paymentStatus
+    const pkgPS = pkg?.paymentStatus
 
-    const subActive = !!(sub && sub.status === 'ACTIVE' && sub.endDate && new Date(sub.endDate) >= now)
-    const pkgRemaining = (pkg ? Number(pkg.creditsTotal || 0) - Number(pkg.usedCredits || 0) : 0)
-    const pkgActive = !!(pkg && pkgRemaining > 0 && (!pkg.expiresAt || new Date(pkg.expiresAt) >= now))
+    if (subPS === 'PAID' || pkgPS === 'PAID') return { status: 'GREEN', dueDate: null, source: subPS === 'PAID' ? 'SUBSCRIPTION' : 'PACKAGE', diffDays: null }
+    if (subPS === 'PENDING' || pkgPS === 'PENDING') return { status: 'YELLOW', dueDate: null, source: subPS === 'PENDING' ? 'SUBSCRIPTION' : 'PACKAGE', diffDays: null }
+    if (subPS === 'OVERDUE' || pkgPS === 'OVERDUE') return { status: 'RED', dueDate: null, source: subPS === 'OVERDUE' ? 'SUBSCRIPTION' : (pkgPS === 'OVERDUE' ? 'PACKAGE' : 'NONE'), diffDays: null }
 
-    if (!subActive && !pkgActive) {
-      // Se existe algum registro porém vencido/sem créditos, considera RED; senão NONE
-      if (sub || pkg) {
-        const d = sub?.endDate ? new Date(sub.endDate) : (pkg?.expiresAt ? new Date(pkg.expiresAt) : null)
-        const dd = d ? Math.floor((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null
-        return { status: 'RED', dueDate: d, source: sub ? 'SUBSCRIPTION' : (pkg ? 'PACKAGE' : 'NONE'), diffDays: dd }
-      }
-      return { status: 'NONE', dueDate: null, source: 'NONE', diffDays: null }
-    }
-
-    // Escolher o mais relevante (maior validade)
-    let chosen: { date: Date; source: 'SUBSCRIPTION' | 'PACKAGE' }
-    if (subActive && pkgActive) {
-      const subDate = new Date(sub!.endDate!)
-      const pkgDate = pkg!.expiresAt ? new Date(pkg!.expiresAt) : new Date('2999-12-31')
-      chosen = subDate >= pkgDate
-        ? { date: subDate, source: 'SUBSCRIPTION' }
-        : { date: pkgDate, source: 'PACKAGE' }
-    } else if (subActive) {
-      chosen = { date: new Date(sub!.endDate!), source: 'SUBSCRIPTION' }
-    } else {
-      chosen = { date: pkg!.expiresAt ? new Date(pkg!.expiresAt) : new Date('2999-12-31'), source: 'PACKAGE' }
-    }
-
-    const diffDays = Math.floor((chosen.date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-    let status: MemberStatus = 'GREEN'
-    if (diffDays < 0) status = 'RED'
-    else if (diffDays <= 5) status = 'YELLOW'
-    else status = 'GREEN'
-
-    return { status, dueDate: chosen.date, source: chosen.source, diffDays }
+    return { status: 'NONE', dueDate: null, source: 'NONE', diffDays: null }
   }
 
   const calculateClientStats = (client: Client) => {
@@ -1007,70 +981,48 @@ export default function ClientesPage() {
         </Dialog>
       </div>
 
-      {/* Stats cards */}
+      {/* Stats cards (corrigido) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-[#18181b] border-[#27272a]">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center justify-between sm:justify-between gap-2 sm:gap-0">
-              <div className="text-left sm:text-left">
-                <p className="text-[#a1a1aa] text-sm">Total de Clientes</p>
-                <p className="text-xl sm:text-2xl font-bold text-[#ededed]">{clients.length}</p>
+        {[
+          {
+            label: 'Total de Clientes',
+            value: clients.length,
+            icon: <Users className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />,
+          },
+          {
+            label: 'Novos este Mês',
+            value: clients.filter(client => {
+              const clientDate = new Date(client.createdAt)
+              const now = getBrazilNow()
+              return clientDate.getMonth() === now.getMonth() && clientDate.getFullYear() === now.getFullYear()
+            }).length,
+            icon: <Plus className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />,
+          },
+          {
+            label: 'Com Agendamentos',
+            value: clients.filter(client => client.totalVisits > 0).length,
+            icon: <Calendar className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />,
+          },
+          {
+            label: 'Faturamento Total',
+            value: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+              clients.reduce((total, client) => total + calculateClientStats(client).totalSpent, 0)
+            ),
+            icon: <DollarSign className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />,
+          }
+        ].map(card => (
+          <Card key={card.label} className="bg-[#18181b] border-[#27272a]">
+            <CardContent className="p-3 sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-left">
+                  <p className="text-[#a1a1aa] text-sm">{card.label}</p>
+                  <p className={`text-xl sm:text-2xl font-bold text-[#ededed] ${card.label === 'Faturamento Total' ? 'text-white' : ''}`}>{card.value}</p>
+                </div>
+                {card.icon}
               </div>
-              <Users className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-[#18181b] border-[#27272a]">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center justify-between sm:justify-between gap-2 sm:gap-0">
-              <div className="text-left sm:text-left">
-                <p className="text-[#a1a1aa] text-sm">Novos este Mês</p>
-                <p className="text-xl sm:text-2xl font-bold text-[#ededed]">
-                  {clients.filter(client => {
-                    const clientDate = new Date(client.createdAt)
-                    const now = getBrazilNow()
-                    return clientDate.getMonth() === now.getMonth() && clientDate.getFullYear() === now.getFullYear()
-                  }).length}
-                </p>
-              </div>
-              <Plus className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-[#18181b] border-[#27272a]">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center justify-between sm:justify-between gap-2 sm:gap-0">
-              <div className="text-left sm:text-left">
-                <p className="text-[#a1a1aa] text-sm">Com Agendamentos</p>
-                <p className="text-xl sm:text-2xl font-bold text-[#ededed]">
-                  {clients.filter(client => client.totalVisits > 0).length}
-                </p>
-              </div>
-              <Calendar className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-[#18181b] border-[#27272a]">
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex items-center justify-between sm:justify-between gap-2 sm:gap-0">
-              <div className="text-left sm:text-left">
-                <p className="text-[#a1a1aa] text-sm">Faturamento Total</p>
-                <p className="text-xl sm:text-2xl font-bold text-white">
-                  {new Intl.NumberFormat('pt-BR', { 
-                    style: 'currency', 
-                    currency: 'BRL' 
-                  }).format(
-                    clients.reduce((total, client) => {
-                      const clientStats = calculateClientStats(client)
-                      return total + clientStats.totalSpent
-                    }, 0)
-                  )}
-                </p>
-              </div>
-              <DollarSign className="w-6 h-6 sm:w-8 sm:h-8 text-tymer-icon" />
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Search and filters */}
@@ -1120,9 +1072,9 @@ export default function ClientesPage() {
           </PopoverTrigger>
           <PopoverContent className="bg-[#1f1f23] border-[#2f2f33] w-80 p-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-green-500/30 border border-green-500/40"></span> <span>Verde: válido por mais de 5 dias</span></div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-yellow-500/30 border border-yellow-500/40"></span> <span>Amarelo: vence em até 5 dias</span></div>
-              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-red-500/30 border border-red-500/40"></span> <span>Vermelho: vencido ou sem créditos</span></div>
+              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-green-500/30 border border-green-500/40"></span> <span>Verde: pagamento confirmado</span></div>
+              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-yellow-500/30 border border-yellow-500/40"></span> <span>Amarelo: pagamento pendente</span></div>
+              <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-red-500/30 border border-red-500/40"></span> <span>Vermelho: pagamento em atraso</span></div>
               <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-transparent border border-[#3f3f46]"></span> <span>Sem cor: sem assinatura/pacote</span></div>
             </div>
           </PopoverContent>
@@ -1177,35 +1129,16 @@ export default function ClientesPage() {
               if (membership.status !== 'NONE') {
                 if (membership.status === 'GREEN') {
                   badgeClass = 'bg-green-500/20 text-green-300 border-green-500/30'
-                  const dd = membership.diffDays ?? null
-                  if (membership.dueDate) {
-                    if (dd !== null) {
-                      badgeText = dd > 5 ? 'Plano válido' : 'Vence em breve'
-                      badgeTooltip = dd === 0 ? 'Vence hoje' : `Vence em ${dd} dia${dd === 1 ? '' : 's'}`
-                    } else {
-                      badgeText = 'Plano válido'
-                      badgeTooltip = 'Plano válido'
-                    }
-                  } else {
-                    badgeText = 'Plano válido'
-                    badgeTooltip = 'Sem validade definida'
-                  }
+                  badgeText = 'Pagamento Confirmado'
+                  badgeTooltip = 'Plano/pacote com pagamento confirmado'
                 } else if (membership.status === 'YELLOW') {
                   badgeClass = 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30'
-                  const dd = Math.max(membership.diffDays ?? 0, 0)
-                  badgeText = 'Vence em breve'
-                  badgeTooltip = dd === 0 ? 'Vence hoje' : `Vence em ${dd} dia${dd === 1 ? '' : 's'}`
+                  badgeText = 'Pagamento Pendente'
+                  badgeTooltip = 'Aguardando confirmação do pagamento'
                 } else if (membership.status === 'RED') {
                   badgeClass = 'bg-red-500/20 text-red-300 border-red-500/30'
-                  const dd = membership.diffDays ?? null
-                  if (dd !== null && dd < 0) {
-                    const past = Math.abs(dd)
-                    badgeText = 'Vencido'
-                    badgeTooltip = `Venceu há ${past} dia${past === 1 ? '' : 's'}`
-                  } else {
-                    badgeText = 'Sem créditos'
-                    badgeTooltip = 'Assinatura/pacote indisponível'
-                  }
+                  badgeText = 'Pagamento em Atraso'
+                  badgeTooltip = 'Pagamento vencido não confirmado'
                 }
               }
               

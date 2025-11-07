@@ -91,7 +91,7 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
         FROM client_subscriptions cs
         JOIN subscription_plans sp ON sp.id = cs.planId AND sp.isActive = 1 AND sp.tenantId = ${existingAppointment.tenantId}
         WHERE cs.clientId = ${existingAppointment.endUserId}
-          AND cs.status = 'ACTIVE'
+          AND cs.paymentStatus = 'PAID'
           AND cs.startDate <= ${now}
           AND cs.endDate >= ${now}
       `
@@ -130,7 +130,7 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
           SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits
           FROM client_packages
           WHERE clientId = ${existingAppointment.endUserId}
-            AND status = 'ACTIVE'
+            AND paymentStatus = 'PAID'
             AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now2})
             AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now2})
             AND (expiresAt IS NULL OR expiresAt > ${now2})
@@ -193,7 +193,7 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
         if (serviceIdToConsume) {
           const now3 = new Date()
           const packages = await tx.clientPackage.findMany({
-            where: { clientId: existingAppointment.endUserId, status: 'ACTIVE', OR: [{ expiresAt: null }, { expiresAt: { gt: now3 } }], AND: [ { OR: [{ currentCycleStartDate: null }, { currentCycleStartDate: { lte: now3 } }] }, { OR: [{ currentCycleEndDate: null }, { currentCycleEndDate: { gte: now3 } }] } ] },
+            where: { clientId: existingAppointment.endUserId, paymentStatus: 'PAID', OR: [{ expiresAt: null }, { expiresAt: { gt: now3 } }], AND: [ { OR: [{ currentCycleStartDate: null }, { currentCycleStartDate: { lte: now3 } }] }, { OR: [{ currentCycleEndDate: null }, { currentCycleEndDate: { gte: now3 } }] } ] },
             include: { credits: { where: { serviceId: serviceIdToConsume } } }
           })
           const withBalance = packages
@@ -215,7 +215,7 @@ export async function finalizeAppointmentCore(tx: any, params: FinalizeParams) {
             const agg = await tx.$queryRaw<Array<{ id: string }>>`
               SELECT id FROM client_packages
               WHERE clientId = ${existingAppointment.endUserId}
-                AND status = 'ACTIVE'
+                AND paymentStatus = 'PAID'
                 AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now3})
                 AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now3})
                 AND (expiresAt IS NULL OR expiresAt > ${now3})

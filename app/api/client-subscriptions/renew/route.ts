@@ -82,25 +82,11 @@ export async function POST(request: NextRequest) {
     const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(plan.price)
 
     const result = await prisma.$transaction(async (tx) => {
-      const newSub = await tx.clientSubscription.create({
-        data: { clientId: sub.clientId, planId: sub.planId, startDate: start, endDate: end, status: 'ACTIVE', preferredRenewalDay }
+      const newSub = await (tx.clientSubscription as any).create({
+        data: { clientId: sub.clientId, planId: sub.planId, startDate: start, endDate: end, paymentStatus: 'PENDING', preferredRenewalDay } as any
       })
 
-      await tx.financialRecord.create({
-        data: {
-          tenantId: user.tenantId,
-          type: 'INCOME',
-          amount: priceToCharge,
-          description: `Renovação de assinatura: ${plan.name} para ${client.name}`,
-          category: 'Assinaturas',
-          reference: `clientSubscription:${newSub.id}:renewal`,
-          recordSource: 'SUBSCRIPTION_RENEWAL_INCOME',
-          paymentMethod: paymentMethod || null,
-          date: paymentDate ? new Date(paymentDate) : undefined,
-          endUserId: client.id
-        }
-      })
-
+      // Regime de caixa: não reconhecer receita aqui. Use /client-subscriptions/[id]/confirm-payment
       return newSub
     })
 
