@@ -1,26 +1,26 @@
 /**
- * Backfill de paymentStatus e FinancialRecords para pacotes e assinaturas pré-existentes
+ * Backfill de paymentStatus para pacotes e assinaturas pré‑existentes (SEM criar FinancialRecord)
  *
  * Objetivo:
  *  - Marcar registros antigos (antes da migração de regime de caixa) como PAID onde fizer sentido
- *  - Criar um FinancialRecord de "venda" para cada contrato que ainda não possui registro
+ *  - NÃO criar FinancialRecord (evitar receita falsa). O registro de caixa deve vir apenas da confirmação de pagamento real.
  *
  * Critérios adotados (simplificados):
- *  - ClientSubscription: se endDate >= hoje => marcar PAID (assumir ativo) e criar registro se não existir
- *  - ClientPackage: se (creditsTotal - usedCredits) > 0 OU expiresAt futuro OU ciclo atual futuro => marcar PAID e criar registro se não existir
- *  - Não cria registros de renovação retroativos (apenas 1 registro de venda inicial por contrato)
+ *  - ClientSubscription: se startDate <= hoje E endDate >= hoje => marcar PAID (ativo no período)
+ *  - ClientPackage: considerar ATIVO se: saldo de créditos > 0 E (expiresAt nulo ou futuro) E (ciclo atual nulo ou abrangendo hoje)
+ *  - NÃO cria registros de renovação retroativos, nem FinancialRecords
  *  - Não mexe em registros já PAID / OVERDUE
  *
  * Segurança:
- *  - Executa em modo dry-run por padrão. Para aplicar, defina APPLY=1
- *  - Para evitar execução acidental, exija BACKFILL_CONFIRM=YES quando APPLY=1
+ *  - Executa em modo dry-run por padrão. Para aplicar, use --apply
+ *  - Para evitar execução acidental, exija --confirm quando --apply for usado
  *
  * Uso:
  *  - node scripts/backfill-payment-status.js            (dry-run)
- *  - BACKFILL_CONFIRM=YES APPLY=1 node scripts/backfill-payment-status.js
+ *  - node scripts/backfill-payment-status.js --apply --confirm
  *
  * Ajuste manual pós-backfill:
- *  - Se houver contratos que não foram realmente pagos, altere manualmente para PENDING ou OVERDUE via endpoints de confirmação/cancelamento.
+ *  - Se houver contratos que não foram realmente pagos, deixe como PENDING. Para vencidos, avalie marcar OVERDUE por processo próprio.
  */
 
 const { PrismaClient } = require('@prisma/client')
@@ -28,25 +28,17 @@ const prisma = new PrismaClient()
 
 async function main() {
   const args = new Set(process.argv.slice(2))
-  const APPLY = process.env.APPLY === '1' || args.has('--apply')
-  const CONFIRM = process.env.BACKFILL_CONFIRM === 'YES' || args.has('--confirm')
+  const APPLY = args.has('--apply')
+  const CONFIRM = args.has('--confirm')
   const today = new Date()
 
-  console.log('\n🔧 Backfill paymentStatus (dry-run? ' + (!APPLY) + ')')
+  console.log('\n🔧 Backfill paymentStatus (sem FinancialRecord) — dry-run? ' + (!APPLY))
   if (!APPLY) {
     console.log('ℹ️  Dica: você pode executar com flags cross‑platform:')
     console.log('   node scripts/backfill-payment-status.js --apply --confirm')
   }
 
-  // Map para evitar criação duplicada
-  const existingFRRefs = new Set()
-  const frExisting = await prisma.financialRecord.findMany({
-    where: {
-      recordSource: { in: ['PACKAGE_SALE_INCOME', 'SUBSCRIPTION_SALE_INCOME'] }
-    },
-    select: { reference: true }
-  })
-  frExisting.forEach(r => { if (r.reference) existingFRRefs.add(r.reference) })
+  // Nenhum FinancialRecord será criado por este backfill.
 
   // ===========================
   // Assinaturas
@@ -58,11 +50,10 @@ async function main() {
 
   const subActions = []
   for (const s of subs) {
-    const active = s.endDate >= today
-    if (!active) continue // ignora assinaturas já expiradas
-    const ref = `clientSubscription:${s.id}`
-    const willCreateFR = !existingFRRefs.has(ref)
-    subActions.push({ id: s.id, ref, createFR: willCreateFR, amount: Number(s.plan.price), clientId: s.clientId, planId: s.planId })
+    // Ativa hoje se dentro da janela [startDate, endDate]
+    const active = (s.startDate <= today) && (s.endDate >= today)
+    if (!active) continue
+    subActions.push({ id: s.id, clientId: s.clientId, planId: s.planId })
   }
 
   // ===========================
@@ -86,8 +77,8 @@ async function main() {
 
   for (const p of pkgs) {
     const remaining = (Number(p.creditsTotal) || 0) - (Number(p.usedCredits) || 0)
-    const future = (p.expiresAt && p.expiresAt >= today) || (!p.expiresAt) // sem expiresAt conta como ainda válido
-    const cycleOk = (!p.currentCycleEndDate) || p.currentCycleEndDate >= today
+    const notExpired = (p.expiresAt == null) || (p.expiresAt > today)
+    const cycleOk = (p.currentCycleEndDate == null) || (p.currentCycleEndDate >= today)
     const isRecurring = String(p.billingType || 'PREPAID') === 'RECURRING'
     const needsCycleInit = isRecurring && (!p.currentCycleStartDate || !p.currentCycleEndDate)
     let cycleStart = p.currentCycleStartDate || p.purchasedAt
@@ -95,11 +86,10 @@ async function main() {
       ? nextMonthPreferredDay(cycleStart, p.preferredRenewalDay)
       : new Date((cycleStart?.getTime() || Date.now()) + ((Number(p.creditCycleInDays) || 30) * 24 * 60 * 60 * 1000)))
 
-    if (remaining > 0 || future || cycleOk) {
-      const ref = `clientPackage:${p.id}`
-      const willCreateFR = !existingFRRefs.has(ref)
-      pkgActions.push({ id: p.id, ref, createFR: willCreateFR, amount: Number(p.package.totalPrice), clientId: p.clientId, packageId: p.packageId, needsCycleInit, cycleStart, cycleEnd })
-    }
+    // ATIVO: saldo > 0, não expirado e ciclo válido (ou sem ciclo)
+    const active = (remaining > 0) && notExpired && cycleOk
+    if (!active) continue
+    pkgActions.push({ id: p.id, clientId: p.clientId, packageId: p.packageId, needsCycleInit, cycleStart, cycleEnd })
   }
 
   console.log(`🧾 Assinaturas pendentes elegíveis: ${subActions.length}`)
@@ -107,16 +97,15 @@ async function main() {
 
   if (!APPLY) {
     console.log('\n=== DRY RUN ===')
-    console.table(subActions.slice(0, 10))
-    console.table(pkgActions.slice(0, 10))
-    console.log('Total previsto para registros de venda (assinaturas): R$', subActions.reduce((s, a) => s + a.amount, 0).toFixed(2))
-    console.log('Total previsto para registros de venda (pacotes): R$', pkgActions.reduce((s, a) => s + a.amount, 0).toFixed(2))
-    console.log('Defina APPLY=1 BACKFILL_CONFIRM=YES para aplicar.')
+    console.table(subActions.slice(0, 10).map(x => ({ id: x.id, clientId: x.clientId, planId: x.planId })))
+    console.table(pkgActions.slice(0, 10).map(x => ({ id: x.id, clientId: x.clientId, needsCycleInit: x.needsCycleInit })))
+    console.log('Para aplicar:')
+    console.log('  node scripts/backfill-payment-status.js --apply --confirm')
     return
   }
 
   if (!CONFIRM) {
-    console.error('⚠️ Confirmação obrigatória para aplicar. Use BACKFILL_CONFIRM=YES ou a flag --confirm')
+    console.error('⚠️ Confirmação obrigatória para aplicar. Use a flag --confirm')
     process.exit(1)
   }
 
@@ -125,20 +114,6 @@ async function main() {
     // Assinaturas
     for (const a of subActions) {
       await tx.clientSubscription.update({ where: { id: a.id }, data: { paymentStatus: 'PAID' } })
-      if (a.createFR) {
-        await tx.financialRecord.create({
-          data: {
-            tenantId: (await tx.clientSubscription.findUnique({ where: { id: a.id }, select: { client: { select: { tenantId: true } } } })).client.tenantId,
-            type: 'INCOME',
-            amount: a.amount,
-            description: 'Backfill venda assinatura',
-            recordSource: 'SUBSCRIPTION_SALE_INCOME',
-            reference: a.ref,
-            endUserId: a.clientId,
-            paymentMethod: 'PREPAID'
-          }
-        })
-      }
     }
     // Pacotes
     for (const a of pkgActions) {
@@ -148,20 +123,6 @@ async function main() {
         data.currentCycleEndDate = a.cycleEnd
       }
       await tx.clientPackage.update({ where: { id: a.id }, data })
-      if (a.createFR) {
-        await tx.financialRecord.create({
-          data: {
-            tenantId: (await tx.clientPackage.findUnique({ where: { id: a.id }, select: { client: { select: { tenantId: true } } } })).client.tenantId,
-            type: 'INCOME',
-            amount: a.amount,
-            description: 'Backfill venda pacote',
-            recordSource: 'PACKAGE_SALE_INCOME',
-            reference: a.ref,
-            endUserId: a.clientId,
-            paymentMethod: 'PREPAID'
-          }
-        })
-      }
     }
   })
 
