@@ -101,6 +101,26 @@ prisma/                     # schema.prisma, migrations, seed
 
 Veja `package.json` para a lista completa de scripts.
 
+### Backfill de paymentStatus (regime de caixa)
+
+Quando você já tinha pacotes/assinaturas vendidos antes da migração para o novo regime de caixa, execute o backfill para o sistema reconhecer os contratos existentes:
+
+- Dry-run (não altera nada):
+	- Windows PowerShell
+		- `$env:APPLY='0'; $env:BACKFILL_CONFIRM='NO'; node scripts/backfill-payment-status.js`
+	- Linux/macOS
+		- `APPLY=0 BACKFILL_CONFIRM=NO node scripts/backfill-payment-status.js`
+- Aplicar (altera de fato, exige confirmação):
+	- Windows PowerShell
+		- `$env:APPLY='1'; $env:BACKFILL_CONFIRM='YES'; node scripts/backfill-payment-status.js`
+	- Linux/macOS
+		- `APPLY=1 BACKFILL_CONFIRM=YES node scripts/backfill-payment-status.js`
+
+O que o script faz:
+- Marca como PAID as assinaturas com endDate futuro e pacotes com saldo/validade/ciclo válido.
+- Cria 1 FinancialRecord de venda por contrato que ainda não possui registro (SALE). Não cria renovações passadas.
+- Executa em modo seguro (dry-run) por padrão. Use APPLY=1 e BACKFILL_CONFIRM=YES para aplicar.
+
 ## ⚙️ Configuração (.env)
 
 Configure variáveis conforme `./.env.example` e `./.env.local`. Principais:
