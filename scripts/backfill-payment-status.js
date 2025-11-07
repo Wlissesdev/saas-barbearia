@@ -27,11 +27,16 @@ const { PrismaClient } = require('@prisma/client')
 const prisma = new PrismaClient()
 
 async function main() {
-  const APPLY = process.env.APPLY === '1'
-  const CONFIRM = process.env.BACKFILL_CONFIRM === 'YES'
+  const args = new Set(process.argv.slice(2))
+  const APPLY = process.env.APPLY === '1' || args.has('--apply')
+  const CONFIRM = process.env.BACKFILL_CONFIRM === 'YES' || args.has('--confirm')
   const today = new Date()
 
   console.log('\n🔧 Backfill paymentStatus (dry-run? ' + (!APPLY) + ')')
+  if (!APPLY) {
+    console.log('ℹ️  Dica: você pode executar com flags cross‑platform:')
+    console.log('   node scripts/backfill-payment-status.js --apply --confirm')
+  }
 
   // Map para evitar criação duplicada
   const existingFRRefs = new Set()
@@ -111,7 +116,7 @@ async function main() {
   }
 
   if (!CONFIRM) {
-    console.error('⚠️ BACKFILL_CONFIRM=YES obrigatório para aplicar.')
+    console.error('⚠️ Confirmação obrigatória para aplicar. Use BACKFILL_CONFIRM=YES ou a flag --confirm')
     process.exit(1)
   }
 
