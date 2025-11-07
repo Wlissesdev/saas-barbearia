@@ -133,7 +133,7 @@ export default function ClientesPage() {
     creditsTotal?: number;
     usedCredits?: number;
     preferredRenewalDay?: number | null;
-    status?: string;
+    paymentStatus?: 'PENDING' | 'PAID' | 'OVERDUE';
     billingType?: 'PREPAID' | 'RECURRING';
     currentCycleStartDate?: string | null;
     currentCycleEndDate?: string | null;
@@ -367,7 +367,7 @@ export default function ClientesPage() {
         creditsTotal: it.creditsTotal,
         usedCredits: it.usedCredits,
         preferredRenewalDay: it.preferredRenewalDay,
-        status: (it as any).status,
+        paymentStatus: (it as any).paymentStatus,
         billingType: (it as any).billingType,
         currentCycleStartDate: (it as any).currentCycleStartDate || null,
         currentCycleEndDate: (it as any).currentCycleEndDate || null,
@@ -403,7 +403,7 @@ export default function ClientesPage() {
         creditsTotal: it.creditsTotal,
         usedCredits: it.usedCredits,
         preferredRenewalDay: it.preferredRenewalDay,
-        status: (it as any).status,
+        paymentStatus: (it as any).paymentStatus,
         billingType: (it as any).billingType,
         currentCycleStartDate: (it as any).currentCycleStartDate || null,
         currentCycleEndDate: (it as any).currentCycleEndDate || null,
@@ -434,7 +434,7 @@ export default function ClientesPage() {
         planName: r.plan?.name || r.planName,
         startDate: r.startDate,
         endDate: r.endDate,
-        status: r.status,
+        paymentStatus: r.paymentStatus, // regime de caixa
         preferredRenewalDay: r.preferredRenewalDay
       }))
       setClientSubscriptionsMap(prev => ({ ...prev, [selectedClient.id]: items }))
@@ -458,7 +458,7 @@ export default function ClientesPage() {
         planName: r.plan?.name || r.planName,
         startDate: r.startDate,
         endDate: r.endDate,
-        status: r.status,
+        paymentStatus: r.paymentStatus,
         preferredRenewalDay: r.preferredRenewalDay
       }))
       setClientSubscriptionsMap(prev => ({ ...prev, [clientId]: items }))
@@ -824,7 +824,7 @@ export default function ClientesPage() {
       if (!filterActiveAny) return true
       const pkgStatus = clientPackagesSummary[c.id]
       const subs = clientSubscriptionsMap[c.id] || []
-      const hasActiveSub = subs.some(s => s.status === 'ACTIVE' && (!s.endDate || new Date(s.endDate) >= new Date()))
+  const hasActiveSub = subs.some(s => s.paymentStatus === 'PAID' && s.startDate && s.endDate && new Date(s.startDate) <= new Date() && new Date(s.endDate) >= new Date())
       return !!pkgStatus?.hasActive || hasActiveSub
     })
 
@@ -1151,7 +1151,7 @@ export default function ClientesPage() {
                       <div>
                         <h3 className="font-medium text-white flex items-center gap-2 flex-wrap">{client.name}
                           {client.isWalkIn && (<span className="px-1.5 py-0.5 text-[10px] rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium">Balcão</span>)}
-                          {(() => { const subs = clientSubscriptionsMap[client.id] || []; const active = subs.some(s => s.status === 'ACTIVE' && (!s.endDate || new Date(s.endDate) >= new Date())); if (active) return <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-600/20 text-blue-300 border border-blue-600/40">Assinatura</span>; return null })()}
+                          {(() => { const subs = clientSubscriptionsMap[client.id] || []; const active = subs.some(s => s.paymentStatus === 'PAID' && s.startDate && s.endDate && new Date(s.startDate) <= new Date() && new Date(s.endDate) >= new Date()); if (active) return <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-600/20 text-blue-300 border border-blue-600/40">Assinatura</span>; return null })()}
                           {(() => { const pkg = clientPackagesSummary[client.id]; if (pkg?.hasActive) return <span className="px-1.5 py-0.5 text-[10px] rounded bg-emerald-600/20 text-emerald-400 border border-emerald-600/40">Pacote</span>; return null })()}
                           {badgeText && (
                             <Popover>
@@ -1303,7 +1303,7 @@ export default function ClientesPage() {
                         <div className="flex-1">
                           <h3 className="font-medium text-white text-base flex items-center gap-2 flex-wrap">{client.name}
                             {client.isWalkIn && (<span className="px-1.5 py-0.5 text-[10px] rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium">Balcão</span>)}
-                            {(() => { const subs = clientSubscriptionsMap[client.id] || []; const active = subs.some(s => s.status === 'ACTIVE' && (!s.endDate || new Date(s.endDate) >= new Date())); if (active) return <span className="px-1 py-0.5 text-[10px] rounded bg-blue-600/20 text-blue-300 border border-blue-600/40">Assin.</span>; return null })()}
+                            {(() => { const subs = clientSubscriptionsMap[client.id] || []; const active = subs.some(s => s.paymentStatus === 'PAID' && s.startDate && s.endDate && new Date(s.startDate) <= new Date() && new Date(s.endDate) >= new Date()); if (active) return <span className="px-1 py-0.5 text-[10px] rounded bg-blue-600/20 text-blue-300 border border-blue-600/40">Assin.</span>; return null })()}
                             {(() => { const pkg = clientPackagesSummary[client.id]; if (pkg?.hasActive) return <span className="px-1 py-0.5 text-[10px] rounded bg-emerald-600/20 text-emerald-400 border border-emerald-600/40">Pacote</span>; return null })()}
                             {badgeText && (
                               <Popover>
@@ -1741,13 +1741,29 @@ export default function ClientesPage() {
                       const now = new Date()
                       const isCanceled = s.status === 'CANCELED'
                       const isExpired = !isCanceled && s.endDate && new Date(s.endDate) < now
-                      const isActive = s.status === 'ACTIVE' && !isExpired
-                      const statusLabel = isCanceled ? 'Cancelada' : (isExpired ? 'Expirada' : 'Ativa')
-                      const statusClass = isCanceled
-                        ? 'bg-red-600/15 text-red-300 border-red-600/30'
-                        : isExpired
-                        ? 'bg-[#3f3f46]/20 text-[#a1a1aa] border-[#3f3f46]'
-                        : 'bg-blue-600/20 text-blue-300 border-blue-600/40'
+                      const paymentStatus = (s as any).paymentStatus as ('PENDING'|'PAID'|'OVERDUE'|undefined)
+                      const inWindow = s.startDate && s.endDate && new Date(s.startDate) <= now && new Date(s.endDate) >= now
+                      const isActive = paymentStatus === 'PAID' && inWindow && !isCanceled
+                      let statusLabel = 'Inativa'
+                      let statusClass = 'bg-[#3f3f46]/10 text-[#a1a1aa] border-[#3f3f46]'
+                      if (isCanceled) {
+                        statusLabel = 'Cancelada'
+                        statusClass = 'bg-red-600/15 text-red-300 border-red-600/30'
+                      } else if (paymentStatus === 'PENDING') {
+                        statusLabel = 'Pendente (pagamento)'
+                        statusClass = 'bg-amber-600/10 text-amber-300 border-amber-600/30'
+                      } else if (paymentStatus === 'OVERDUE') {
+                        statusLabel = 'Vencida'
+                        statusClass = 'bg-red-600/15 text-red-300 border-red-600/30'
+                      } else if (paymentStatus === 'PAID') {
+                        if (isActive) {
+                          statusLabel = 'Ativa'
+                          statusClass = 'bg-blue-600/20 text-blue-300 border-blue-600/40'
+                        } else if (!inWindow) {
+                          statusLabel = 'Expirada'
+                          statusClass = 'bg-[#3f3f46]/20 text-[#a1a1aa] border-[#3f3f46]'
+                        }
+                      }
                       return (
                         <div key={s.id} className="flex items-center justify-between text-sm bg-[#18181b] border border-[#27272a] rounded p-2 min-w-0">
                           <div className="flex-1 mr-3 min-w-0">
@@ -1793,13 +1809,36 @@ export default function ClientesPage() {
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                   {clientPackagesList.map((p) => {
                     const remaining = Math.max((Number(p.creditsTotal || 0) - Number(p.usedCredits || 0)), 0)
-                    const isExpired = p.expiresAt ? new Date(p.expiresAt).getTime() < Date.now() : false
-                    const cpStatus = (p as any).status as string | undefined
-                    const isActive = cpStatus ? cpStatus === 'ACTIVE' : (remaining > 0 && !isExpired)
-                    const statusLabel = cpStatus === 'PENDING_PAYMENT' ? 'Pendente (pagamento)' : (isActive ? 'Ativo' : 'Expirado')
-                    const statusClass = cpStatus === 'PENDING_PAYMENT'
-                      ? 'text-amber-300 border-amber-500/30 bg-amber-600/5'
-                      : (isActive ? 'text-emerald-400 border-emerald-600/30 bg-emerald-600/5' : 'text-[#a1a1aa] border-[#3f3f46] bg-transparent')
+                    const nowTs = Date.now()
+                    const notExpired = p.expiresAt ? new Date(p.expiresAt).getTime() >= nowTs : true
+                    const isRecurring = (p as any).billingType === 'RECURRING'
+                    const inCycle = (
+                      p.currentCycleStartDate ? new Date(p.currentCycleStartDate).getTime() <= nowTs : true
+                    ) && (
+                      p.currentCycleEndDate ? new Date(p.currentCycleEndDate).getTime() >= nowTs : true
+                    )
+                    const paymentStatus = (p as any).paymentStatus as ('PENDING'|'PAID'|'OVERDUE'|undefined)
+                    // Ativo somente quando estiver PAGO e válido no tempo (ciclo ou validade) e, para pré-pago, com saldo
+                    const isActive = paymentStatus === 'PAID' && (isRecurring ? inCycle : (notExpired && remaining > 0))
+
+                    let statusLabel = 'Inativo'
+                    let statusClass = 'text-[#a1a1aa] border-[#3f3f46] bg-transparent'
+                    if (paymentStatus === 'PENDING') {
+                      statusLabel = 'Pendente (pagamento)'
+                      statusClass = 'text-amber-300 border-amber-500/30 bg-amber-600/5'
+                    } else if (paymentStatus === 'OVERDUE') {
+                      statusLabel = 'Vencido'
+                      statusClass = 'text-red-400 border-red-600/30 bg-red-600/5'
+                    } else if (paymentStatus === 'PAID') {
+                      if (isActive) {
+                        statusLabel = 'Ativo'
+                        statusClass = 'text-emerald-400 border-emerald-600/30 bg-emerald-600/5'
+                      } else {
+                        // Pago mas fora de validade/ciclo ou sem créditos (prepaid)
+                        statusLabel = (!notExpired || !inCycle) ? 'Expirado' : 'Sem créditos'
+                        statusClass = 'text-[#a1a1aa] border-[#3f3f46] bg-transparent'
+                      }
+                    }
                     return (
                       <div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm bg-[#18181b] border border-[#27272a] rounded p-2 min-w-0">
                         <div className="flex-1 sm:mr-3 min-w-0 space-y-0.5 break-words">
