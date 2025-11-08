@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       FROM client_subscriptions cs
       JOIN subscription_plans sp ON sp.id = cs.planId
       WHERE sp.tenantId = ${tenantId}
-        AND cs.paymentStatus IN ('PENDING','PAID','OVERDUE')
+        AND cs.paymentStatus = 'PAID'
         AND cs.startDate <= ${now}
         AND cs.endDate >= ${now}
     `
@@ -131,8 +131,8 @@ export async function GET(request: NextRequest) {
         AND fr.date >= ${periodFrom}
         AND fr.date <= ${periodTo}
     `
-    const isSubIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'SUBSCRIPTION_SALE_INCOME' || r.recordSource === 'SUBSCRIPTION_RENEWAL_INCOME')
-    const isPkgIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'PACKAGE_SALE_INCOME' || r.recordSource === 'PACKAGE_RENEWAL_INCOME')
+  const isSubIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'SUBSCRIPTION_SALE_INCOME' || r.recordSource === 'SUBSCRIPTION_RENEWAL_INCOME')
+  const isPkgIncomeBySource = (r: any) => r.type === 'INCOME' && typeof r.recordSource === 'string' && (r.recordSource === 'PACKAGE_SALE_INCOME' || r.recordSource === 'PACKAGE_RENEWAL_INCOME' || r.recordSource === 'PACKAGE_MONTHLY_PAYMENT')
     const receivedRevenue = finRows.filter(r => isSubIncomeBySource(r) || isPkgIncomeBySource(r)).reduce((acc, r) => acc + Number(r.amount || 0), 0)
 
     // 2) Faturamento Previsível (contratos ativos no mês): soma de preços de pacotes/assinaturas com paymentStatus em ('PENDING','PAID','OVERDUE')

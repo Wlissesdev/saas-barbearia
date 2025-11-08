@@ -84,6 +84,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           amount,
           description: `${isFirst ? 'Venda de assinatura' : 'Renovação de assinatura'}: ${plan.name} para ${client.name}`,
           category: 'Assinaturas',
+          recordSource: recordSource,
           reference,
           paymentMethod: paymentMethod ?? null,
           date: paymentDate ? new Date(paymentDate) : undefined,

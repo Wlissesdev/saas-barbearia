@@ -41,7 +41,6 @@ export default function MembershipsPage() {
 
   // Stats
   type Stats = {
-    mrr: number
     activeSubscriptionsCount: number
     activePackagesCount: number
     topSubscriptionPlans: { name: string; revenue: number }[]
@@ -49,6 +48,11 @@ export default function MembershipsPage() {
     packageSalesThisMonth: { count: number; revenue: number }
     creditsUsedThisMonth: number
     retentionRate?: number | null
+    caixa?: {
+      faturamentoPrevisivel: number
+      faturamentoRecebido: number
+      faturamentoAReceber: number
+    }
     financialSummary?: {
       revenueSubscriptions: number
       revenuePackages: number
@@ -163,7 +167,7 @@ export default function MembershipsPage() {
     }
   }
 
-  const mrrDisplay = useMemo(() => formatPrice(stats?.mrr || 0), [stats])
+  // MRR removido do dashboard (regime de caixa): evitamos métrica redundante
   const retentionPctDisplay = useMemo(() => {
     if (stats?.retentionRate == null) return '—'
     return `${Math.round((stats.retentionRate || 0) * 100)}%`
@@ -516,20 +520,8 @@ export default function MembershipsPage() {
         </CardContent>
       </Card>
 
-      {/* Cards topo */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Receita Recorrente Mensal (MRR)</CardTitle>
-            <DollarSign className="h-4 w-4 text-tymer-icon" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-lg sm:text-xl font-bold text-[#ededed] mb-1 truncate">
-              {loadingStats ? <Skeleton className="h-7 w-32 bg-[#2a2a2e]"/> : mrrDisplay}
-            </div>
-            <div className="text-xs text-[#71717a]">Visão atual (não depende do período)</div>
-          </CardContent>
-        </Card>
+      {/* Cards topo (MRR removido) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Clientes com Assinatura Ativa</CardTitle>
@@ -567,7 +559,8 @@ export default function MembershipsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="bg-[#18181b] border-[#27272a] hover:border-[#3f3f46] transition-colors duration-200">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">MRR por Plano</CardTitle>
+                {/* MRR por Plano removido junto com MRR */}
+                <CardTitle className="text-sm font-medium text-[#a1a1aa] truncate">Planos com Receita Confirmada</CardTitle>
                 <DollarSign className="h-4 w-4 text-tymer-icon" />
               </CardHeader>
               <CardContent className="space-y-2">
@@ -588,7 +581,7 @@ export default function MembershipsPage() {
                     <div className="text-xs text-[#71717a]">Visão atual (não depende do período)</div>
                   </div>
                 ) : (
-                  <div className="text-sm text-[#a1a1aa]">Sem dados de MRR por plano ainda.</div>
+                  <div className="text-sm text-[#a1a1aa]">Sem dados de receita confirmada ainda.</div>
                 ))}
               </CardContent>
             </Card>
