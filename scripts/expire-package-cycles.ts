@@ -1,9 +1,9 @@
 /*
   Cron job: expirar ciclos de pacotes e aguardar renovação
   - Executar 1x por dia (via cron do servidor ou PM2)
-  - Regra: para ClientPackage com status 'ACTIVE' e currentCycleEndDate < agora
-    * Zerar usedCredits de todos os ClientPackageCredit vinculados
-    * Atualizar status para 'PENDING_PAYMENT'
+  - Regra ATUALIZADA: para ClientPackage recorrente (billingType='RECURRING') com paymentStatus='PAID' cujo currentCycleEndDate < agora
+    * Não zera créditos aqui (não cumulativos já foram consumidos no ciclo).
+    * Apenas marcar paymentStatus='PENDING' para exigir confirmação do mês seguinte.
 */
 
 import { prisma } from '@/lib/prisma'
@@ -12,7 +12,8 @@ async function main() {
   const now = new Date()
   const packages = await (prisma.clientPackage as any).findMany({
     where: {
-      status: 'ACTIVE',
+      billingType: 'RECURRING',
+      paymentStatus: 'PAID',
       currentCycleEndDate: { lt: now }
     } as any,
     select: { id: true }
@@ -23,10 +24,10 @@ async function main() {
   for (const p of packages) {
     try {
       await prisma.$transaction(async (tx) => {
-        // NÃO zera créditos aqui. Apenas bloqueia uso até pagamento do mês.
-        await (tx.clientPackage as any).update({ where: { id: p.id }, data: { status: 'PENDING_PAYMENT' } as any })
+        // Apenas marca como pendente de novo pagamento mensal (regime de caixa)
+        await (tx.clientPackage as any).update({ where: { id: p.id }, data: { paymentStatus: 'PENDING' } as any })
       })
-      console.log(`[expire-package-cycles] Pacote ${p.id}: status=PENDING_PAYMENT (uso bloqueado até pagamento)`)      
+      console.log(`[expire-package-cycles] Pacote ${p.id}: paymentStatus=PENDING (aguarda confirmação mensal)`)      
     } catch (e) {
       console.error(`[expire-package-cycles] Falha ao processar pacote ${p.id}`, e)
     }

@@ -8,7 +8,8 @@ async function main() {
   const now = new Date()
   const packages = await prisma.clientPackage.findMany({
     where: {
-      status: 'ACTIVE',
+      billingType: 'RECURRING',
+      paymentStatus: 'PAID',
       currentCycleEndDate: { lt: now }
     },
     select: { id: true }
@@ -19,10 +20,10 @@ async function main() {
   for (const p of packages) {
     try {
       await prisma.$transaction(async (tx) => {
-        // Não zerar créditos no cron. Apenas bloquear uso até o pagamento do mês.
-        await tx.clientPackage.update({ where: { id: p.id }, data: { status: 'PENDING_PAYMENT' } })
+        // Regime de caixa: apenas marcar como pendente de novo pagamento mensal; não zera créditos aqui.
+        await tx.clientPackage.update({ where: { id: p.id }, data: { paymentStatus: 'PENDING' } })
       })
-      console.log(`[expire-package-cycles] Pacote ${p.id}: status=PENDING_PAYMENT (uso bloqueado até pagamento)`) 
+      console.log(`[expire-package-cycles] Pacote ${p.id}: paymentStatus=PENDING (aguarda confirmação mensal)`) 
     } catch (e) {
       console.error(`[expire-package-cycles] Falha ao processar pacote ${p.id}`, e)
     }

@@ -31,17 +31,14 @@ export async function GET(request: NextRequest) {
 
     const now = new Date()
 
-    // 1) Assinatura ativa
-    // Removido caminho Prisma; manter apenas SQL determinístico
-
-    // Fallback SQL: checar assinatura ativa e serviços via join table
+    // 1) Assinatura ativa com paymentStatus=PAID que inclua todos os serviços
     try {
       const planRows = await prisma.$queryRaw<Array<{ planId: string }>>`
         SELECT cs.planId as planId
         FROM client_subscriptions cs
         JOIN subscription_plans sp ON sp.id = cs.planId AND sp.isActive = 1 AND sp.tenantId = ${tenant.id}
         WHERE cs.clientId = ${client.id}
-          AND cs.status = 'ACTIVE'
+          AND cs.paymentStatus = 'PAID'
           AND cs.startDate <= ${now}
           AND cs.endDate >= ${now}
       `
@@ -70,16 +67,16 @@ export async function GET(request: NextRequest) {
           }
         }
       }
-    } catch (e) {
-      // Ignora e segue para checagem de pacotes
+    } catch (_) {
+      // prossegue para pacotes
     }
 
-    // 2) Pacote (combo exato) com saldo
-    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleStartDate: Date | null, currentCycleEndDate: Date | null, status: string }>>`
-      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits, currentCycleStartDate, currentCycleEndDate, status
+    // 2) Pacote (combo exato) com saldo e paymentStatus=PAID
+    const packagesBase = await prisma.$queryRaw<Array<{ id: string, purchasedAt: Date, expiresAt: Date | null, creditsTotal: number, usedCredits: number, currentCycleStartDate: Date | null, currentCycleEndDate: Date | null }>>`
+      SELECT id, purchasedAt, expiresAt, creditsTotal, usedCredits, currentCycleStartDate, currentCycleEndDate
       FROM client_packages
       WHERE clientId = ${client.id}
-        AND status = 'ACTIVE'
+        AND paymentStatus = 'PAID'
         AND (currentCycleStartDate IS NULL OR currentCycleStartDate <= ${now})
         AND (currentCycleEndDate IS NULL OR currentCycleEndDate >= ${now})
         AND (expiresAt IS NULL OR expiresAt > ${now})

@@ -61,7 +61,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       const upd = await (tx.clientPackage as any).update({
         where: { id: cp.id },
         data: {
-          status: 'ACTIVE',
+          paymentStatus: 'PAID', // regime de caixa: somente após confirmação
           currentCycleStartDate: cycleStart,
           currentCycleEndDate: cycleEnd,
           usedCredits: 0

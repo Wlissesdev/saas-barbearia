@@ -796,7 +796,8 @@ export default function ClientesPage() {
           const res = await fetch(`/api/client-subscriptions?clientId=${c.id}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: controller.signal })
           if (!res.ok) return [c.id, []] as const
           const data = await res.json()
-            const items = (data.items || []).map((it: any) => ({ id: it.id, planName: it.plan?.name || 'Plano', startDate: it.startDate, endDate: it.endDate, status: it.status, paymentStatus: it.paymentStatus }))
+            // Removido campo status legado das assinaturas; usar apenas paymentStatus e janela de datas
+            const items = (data.items || []).map((it: any) => ({ id: it.id, planName: it.plan?.name || 'Plano', startDate: it.startDate, endDate: it.endDate, paymentStatus: it.paymentStatus }))
           return [c.id, items] as const
         } catch {
           return [c.id, []] as const
@@ -1739,7 +1740,8 @@ export default function ClientesPage() {
                   <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                     {subs.map(s => {
                       const now = new Date()
-                      const isCanceled = s.status === 'CANCELED'
+                      // Campo status removido do schema; tratar como não cancelado
+                      const isCanceled = false
                       const isExpired = !isCanceled && s.endDate && new Date(s.endDate) < now
                       const paymentStatus = (s as any).paymentStatus as ('PENDING'|'PAID'|'OVERDUE'|undefined)
                       const inWindow = s.startDate && s.endDate && new Date(s.startDate) <= now && new Date(s.endDate) >= now

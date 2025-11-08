@@ -152,7 +152,7 @@ export async function GET(request: NextRequest) {
               ORDER BY cs.startDate DESC
               LIMIT ${pageSize} OFFSET ${skip}
             `
-              return rows.map(r => ({ id: r.id, clientId: r.clientId, planId: r.planId, startDate: r.startDate, endDate: r.endDate, status: r.status, paymentStatus: r.paymentStatus, preferredRenewalDay: r.preferredRenewalDay, plan: { id: r.planId, name: r.planName, price: r.planPrice, cycleInDays: r.cycleInDays } }))
+                return rows.map(r => ({ id: r.id, clientId: r.clientId, planId: r.planId, startDate: r.startDate, endDate: r.endDate, paymentStatus: r.paymentStatus, preferredRenewalDay: r.preferredRenewalDay, plan: { id: r.planId, name: r.planName, price: r.planPrice, cycleInDays: r.cycleInDays } }))
           }),
           delegate?.count ? delegate.count({ where }).catch(async () => {
             const cnt = await prisma.$queryRaw<Array<any>>`
@@ -190,7 +190,6 @@ export async function GET(request: NextRequest) {
           planId: r.planId,
           startDate: r.startDate,
           endDate: r.endDate,
-          status: r.status,
           paymentStatus: r.paymentStatus,
           preferredRenewalDay: r.preferredRenewalDay,
           plan: { id: r.planId, name: r.planName, price: r.planPrice, cycleInDays: r.cycleInDays }
@@ -223,7 +222,6 @@ export async function GET(request: NextRequest) {
         planId: r.planId,
         startDate: r.startDate,
         endDate: r.endDate,
-        status: r.status,
         paymentStatus: r.paymentStatus,
         preferredRenewalDay: r.preferredRenewalDay,
         plan: { id: r.planId, name: r.planName, price: r.planPrice, cycleInDays: r.cycleInDays }

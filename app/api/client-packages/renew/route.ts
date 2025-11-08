@@ -94,26 +94,21 @@ export async function POST(request: NextRequest) {
 
     const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(pkg.totalPrice)
     const result = await prisma.$transaction(async (tx) => {
-      // Renovação lógica: não reconhecer receita aqui (regime de caixa). Apenas preparar novo ciclo e manter pendente até confirmação.
-      await tx.clientPackageCredit.updateMany({ where: { clientPackageId: cp.id }, data: { usedCredits: 0 } })
-
+      // Regime de caixa: NÃO liberar créditos nem iniciar novo ciclo até confirmação de pagamento.
+      // Apenas marca o contrato como PENDING e atualiza validade visual (expiresAt) e dia preferido.
       const updatedCp = await (tx.clientPackage as any).update({
         where: { id: cp.id },
         data: {
-          currentCycleStartDate: cycleStart,
-          currentCycleEndDate: cycleEnd,
           paymentStatus: 'PENDING',
           expiresAt: expiresDate,
-          preferredRenewalDay,
-          usedCredits: 0
+          preferredRenewalDay
+          // Mantém currentCycleStartDate/EndDate e usedCredits inalterados até confirmação
         } as any
       })
-      // Receita só na confirmação de pagamento (/confirm-payment)
-
       return updatedCp
     })
 
-  return NextResponse.json({ clientPackage: result, message: 'Renovação registrada. Aguarda confirmação de pagamento.' })
+  return NextResponse.json({ clientPackage: result, message: 'Renovação registrada. Créditos serão liberados ao confirmar pagamento.' })
   } catch (error: any) {
     console.error('Erro ao renovar pacote:', error)
     const status = error?.status || (error?.message?.includes('Token') ? 401 : 500)
