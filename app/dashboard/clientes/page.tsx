@@ -796,7 +796,7 @@ export default function ClientesPage() {
           const res = await fetch(`/api/client-subscriptions?clientId=${c.id}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: controller.signal })
           if (!res.ok) return [c.id, []] as const
           const data = await res.json()
-            const items = (data.items || []).map((it: any) => ({ id: it.id, planName: it.plan?.name || 'Plano', startDate: it.startDate, endDate: it.endDate, status: it.status }))
+            const items = (data.items || []).map((it: any) => ({ id: it.id, planName: it.plan?.name || 'Plano', startDate: it.startDate, endDate: it.endDate, status: it.status, paymentStatus: it.paymentStatus }))
           return [c.id, items] as const
         } catch {
           return [c.id, []] as const

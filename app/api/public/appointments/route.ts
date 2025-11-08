@@ -489,7 +489,7 @@ export async function POST(request: NextRequest) {
         FROM client_subscriptions cs
         JOIN subscription_plans sp ON sp.id = cs.planId AND sp.isActive = 1 AND sp.tenantId = ${business.id}
         WHERE cs.clientId = ${client.id}
-          AND cs.status = 'ACTIVE'
+          AND cs.paymentStatus = 'PAID'
           AND cs.startDate <= ${nowSub}
           AND cs.endDate >= ${nowSub}
       `
@@ -507,7 +507,8 @@ export async function POST(request: NextRequest) {
           byPlan.set(row.planId, set)
         }
         const serviceIdsAll = (services && Array.isArray(services) && services.length > 0) ? services : [serviceId]
-        let subscriptionCoveredPlanId: string | null = null
+  // usar variável externa já declarada
+  subscriptionCoveredPlanId = null
         for (const pid of ids) {
           const set = byPlan.get(pid) || new Set<string>()
           if (serviceIdsAll.every(id => set.has(id))) {

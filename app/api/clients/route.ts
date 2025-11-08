@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { parseBirthDate } from '@/lib/timezone'
+import { parseBirthDate, getBrazilNow } from '@/lib/timezone'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth'
 
@@ -54,7 +54,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Se for colaborador, filtrar clientes criados por ele OU que já tiveram atendimento com ele
-    let clients
+  let clients
+  const now = getBrazilNow()
     if (user.role === 'COLLABORATOR' && user.professionalId) {
       clients = await prisma.endUser.findMany({
         where: {
@@ -80,7 +81,14 @@ export async function GET(request: NextRequest) {
           totalVisits: true,
           lastVisit: true,
           // Inclusões para status de fidelização
-          clientSubscriptions: {
+          // @ts-ignore relação existe no schema
+          clientSubscriptions: ({
+            where: ({
+              // Regime de caixa: priorizar assinaturas realmente ativas/pagas
+              paymentStatus: 'PAID',
+              startDate: { lte: now as any },
+              endDate: { gte: now as any }
+            } as any),
             orderBy: { endDate: 'desc' },
             take: 1,
             select: ({
@@ -90,13 +98,18 @@ export async function GET(request: NextRequest) {
               paymentStatus: true,
               planId: true,
             } as any)
-          },
-          clientPackages: {
-            // Observação: Prisma não permite comparação direta entre campos (usedCredits < totalCredits)
-            // então retornamos o mais recente e a validação de saldo será feita no frontend/backend consumidor.
+          } as any),
+          // @ts-ignore relação existe no schema
+          clientPackages: ({
+            where: ({
+              paymentStatus: 'PAID',
+              OR: [
+                { expiresAt: null },
+                { expiresAt: { gte: now as any } }
+              ]
+            } as any),
             orderBy: { expiresAt: 'desc' },
             take: 1,
-            // Cast para permitir seleção de campos adicionados recentemente sem quebrar o typecheck local
             select: ({
               id: true,
               expiresAt: true,
@@ -105,7 +118,7 @@ export async function GET(request: NextRequest) {
               // @ts-ignore campo no banco
               paymentStatus: true,
             } as any)
-          }
+          } as any)
         }
       })
     } else {
@@ -127,7 +140,13 @@ export async function GET(request: NextRequest) {
           totalVisits: true,
           lastVisit: true,
           // Inclusões para status de fidelização
-          clientSubscriptions: {
+          // @ts-ignore relação existe no schema
+          clientSubscriptions: ({
+            where: ({
+              paymentStatus: 'PAID',
+              startDate: { lte: now as any },
+              endDate: { gte: now as any }
+            } as any),
             orderBy: { endDate: 'desc' },
             take: 1,
             select: ({
@@ -137,10 +156,16 @@ export async function GET(request: NextRequest) {
               paymentStatus: true,
               planId: true,
             } as any)
-          },
-          clientPackages: {
-            // Observação: Prisma não permite comparação direta entre campos (usedCredits < totalCredits)
-            // então retornamos o mais recente e a validação de saldo será feita no frontend/backend consumidor.
+          } as any),
+          // @ts-ignore relação existe no schema
+          clientPackages: ({
+            where: ({
+              paymentStatus: 'PAID',
+              OR: [
+                { expiresAt: null },
+                { expiresAt: { gte: now as any } }
+              ]
+            } as any),
             orderBy: { expiresAt: 'desc' },
             take: 1,
             select: ({
@@ -151,7 +176,7 @@ export async function GET(request: NextRequest) {
               // @ts-ignore campo no banco
               paymentStatus: true,
             } as any)
-          }
+          } as any)
         }
       })
     }
