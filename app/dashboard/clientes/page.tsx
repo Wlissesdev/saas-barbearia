@@ -106,7 +106,7 @@ export default function ClientesPage() {
   })
 
   const { clients, loading, error, fetchClients, createClient, updateClient, deleteClient } = useClients()
-  const [clientPackagesSummary, setClientPackagesSummary] = useState<Record<string, { hasAny: boolean; hasActive: boolean }>>({})
+  const [clientPackagesSummary, setClientPackagesSummary] = useState<Record<string, { hasAny: boolean; hasActive: boolean; hasPending?: boolean; hasPaid?: boolean; hasOverdue?: boolean }>>({})
   const summaryAbortRef = useRef<AbortController | null>(null)
   const lastSummaryKeyRef = useRef<string | null>(null)
   const summaryCacheRef = useRef<Record<string, Record<string, { hasAny: boolean; hasActive: boolean }>>>({})
@@ -738,19 +738,18 @@ export default function ClientesPage() {
     // Regime de caixa: cor da linha depende de qualquer paymentStatus entre assinaturas ou pacotes.
     // Antes usávamos apenas o primeiro item. Agora agregamos todos (e também o mapa carregado posteriormente para assinaturas).
     // Assumimos que pacotes podem não estar todos carregados; então usamos os que vierem no objeto do cliente (snapshot inicial).
-    const subsAll: any[] = (clientSubscriptionsMap[client.id] || client.clientSubscriptions || []) as any[]
-    const pkgsAll: any[] = (client.clientPackages || []) as any[]
-
-    const hasPaidSub = subsAll.some(s => s?.paymentStatus === 'PAID')
-    const hasPaidPkg = pkgsAll.some(p => p?.paymentStatus === 'PAID')
+  const subsAll: any[] = (clientSubscriptionsMap[client.id] || client.clientSubscriptions || []) as any[]
+  const pkgSummary = clientPackagesSummary[client.id]
+  const hasPaidSub = subsAll.some(s => s?.paymentStatus === 'PAID')
+  const hasPaidPkg = !!pkgSummary?.hasPaid
     if (hasPaidSub || hasPaidPkg) return { status: 'GREEN', dueDate: null, source: hasPaidSub ? 'SUBSCRIPTION' : 'PACKAGE', diffDays: null }
 
-    const hasPendingSub = subsAll.some(s => s?.paymentStatus === 'PENDING')
-    const hasPendingPkg = pkgsAll.some(p => p?.paymentStatus === 'PENDING')
+  const hasPendingSub = subsAll.some(s => s?.paymentStatus === 'PENDING')
+  const hasPendingPkg = !!pkgSummary?.hasPending
     if (hasPendingSub || hasPendingPkg) return { status: 'YELLOW', dueDate: null, source: hasPendingSub ? 'SUBSCRIPTION' : 'PACKAGE', diffDays: null }
 
-    const hasOverdueSub = subsAll.some(s => s?.paymentStatus === 'OVERDUE')
-    const hasOverduePkg = pkgsAll.some(p => p?.paymentStatus === 'OVERDUE')
+  const hasOverdueSub = subsAll.some(s => s?.paymentStatus === 'OVERDUE')
+  const hasOverduePkg = !!pkgSummary?.hasOverdue
     if (hasOverdueSub || hasOverduePkg) return { status: 'RED', dueDate: null, source: hasOverdueSub ? 'SUBSCRIPTION' : (hasOverduePkg ? 'PACKAGE' : 'NONE'), diffDays: null }
 
     return { status: 'NONE', dueDate: null, source: 'NONE', diffDays: null }
