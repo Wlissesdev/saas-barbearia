@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma'
 import { randomUUID } from 'crypto'
 import type { Prisma } from '@prisma/client'
 import { verifyToken } from '@/lib/auth'
-import { getBrazilEndOfDay, getBrazilNow } from '@/lib/timezone'
 
 function clampPreferredDay(day?: any): number | undefined {
   const n = Number(day)
@@ -12,26 +11,6 @@ function clampPreferredDay(day?: any): number | undefined {
   return Math.floor(n)
 }
 
-function nextOccurrenceOfDay(base: Date, day: number): Date {
-  const d = new Date(base)
-  const year = d.getFullYear()
-  const month = d.getMonth()
-  if (d.getDate() < day) {
-    return new Date(year, month, day, 0, 0, 0, 0)
-  }
-  return new Date(year, month + 1, day, 0, 0, 0, 0)
-}
-
-// Retorna a data no "mes seguinte" no dia informado, ajustando para o último dia se necessário
-function nextMonthPreferredDay(base: Date, day: number): Date {
-  const d = new Date(base)
-  let year = d.getFullYear()
-  let month = d.getMonth() + 1 // próximo mês (0-based -> +1)
-  if (month > 11) { month = 0; year += 1 }
-  const lastDayNextMonth = new Date(year, month + 1, 0).getDate()
-  const dayClamped = Math.min(Math.max(1, Math.floor(day)), lastDayNextMonth)
-  return getBrazilEndOfDay(new Date(year, month, dayClamped, 23, 59, 59, 999))
-}
 
 // POST /api/client-packages - vender um pacote para um cliente
 // body: { clientId, packageId, expiresAt?, overridePrice?, preferredRenewalDay?: number, allowImmediateUse?: boolean, paymentMethod?: import('@prisma/client').PaymentMethod, paymentDate?: string }
@@ -42,7 +21,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Apenas o dono pode vender pacotes' }, { status: 403 })
     }
 
-  const { clientId, packageId, expiresAt, overridePrice, preferredRenewalDay: prefDayRaw, allowImmediateUse, paymentMethod, paymentDate, creditCycleInDays: creditCycleInDaysRaw } = await request.json()
+    // Regime de caixa: inclusão simples (sem forma/data de pagamento, sem definir ciclo/validade agora)
+    const { clientId, packageId, preferredRenewalDay: prefDayRaw } = await request.json()
     if (!clientId || !packageId) {
       return NextResponse.json({ message: 'clientId e packageId são obrigatórios' }, { status: 400 })
     }
@@ -58,7 +38,6 @@ export async function POST(request: NextRequest) {
     const client = await prisma.endUser.findFirst({ where: { id: clientId, tenantId: user.tenantId } })
     if (!client) return NextResponse.json({ message: 'Cliente não encontrado' }, { status: 404 })
 
-    const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(pkg.totalPrice)
     let preferredRenewalDay = clampPreferredDay(prefDayRaw)
 
     // Fallback: se não enviado, recuperar do último pacote deste cliente para o mesmo packageId
@@ -82,60 +61,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
-  const now = getBrazilNow()
-    // Determine start (purchasedAt) and expiresAt
-    let start: Date
-    if (allowImmediateUse === false && preferredRenewalDay) {
-      start = nextOccurrenceOfDay(now, preferredRenewalDay)
-    } else {
-      start = now
-    }
-
-    let expiresDate: Date | null
-    const isRecurring = ((pkg as any)?.billingType || 'PREPAID') === 'RECURRING'
-    if (isRecurring) {
-      // Recorrente não usa validade fixa
-      expiresDate = null
-    } else if (expiresAt) {
-      expiresDate = new Date(expiresAt)
-    } else if (preferredRenewalDay) {
-      const base = pkg.validDays ? new Date(start.getTime() + pkg.validDays * 24 * 60 * 60 * 1000) : start
-      const nextPref = nextOccurrenceOfDay(base, preferredRenewalDay)
-      const dayBefore = new Date(nextPref)
-      dayBefore.setDate(dayBefore.getDate() - 1)
-      expiresDate = getBrazilEndOfDay(dayBefore)
-    } else if (pkg.validDays) {
-      expiresDate = new Date(start.getTime() + pkg.validDays * 24 * 60 * 60 * 1000)
-    } else {
-      expiresDate = null
-    }
-
-    const creditCycleInDays = Number.isFinite(Number(creditCycleInDaysRaw)) && Number(creditCycleInDaysRaw) > 0
-      ? Math.floor(Number(creditCycleInDaysRaw))
-      : 30
-
-    // Datas do ciclo de créditos (não cumulativos)
-    const cycleStart = start
-    // Se for RECORRENTE e existir dia preferencial, o fim do ciclo é SEMPRE o dia escolhido do PRÓXIMO MÊS
-  // recalculado acima
-    const cycleEnd = (isRecurring && preferredRenewalDay)
-      ? nextMonthPreferredDay(cycleStart, preferredRenewalDay)
-      : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
+    // Snapshot do tipo de cobrança do pacote
+    const billingType = (pkg as any)?.billingType || 'PREPAID'
 
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const cp = await tx.clientPackage.create({
         data: ({
           clientId,
           packageId,
-          purchasedAt: start,
-          expiresAt: expiresDate,
           preferredRenewalDay: preferredRenewalDay,
           // Snapshot do tipo de cobrança do plano
-          billingType: (pkg as any)?.billingType || 'PREPAID',
-          // Ciclo de créditos recorrentes (não‑cumulativos)
-          creditCycleInDays,
-          currentCycleStartDate: cycleStart,
-          currentCycleEndDate: cycleEnd,
+          billingType,
           // Regime de caixa: marcar como pendente até confirmação do pagamento
           paymentStatus: 'PENDING',
           // Créditos unificados por pacote

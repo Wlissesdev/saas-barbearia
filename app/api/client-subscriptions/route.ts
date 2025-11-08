@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyToken } from '@/lib/auth'
 import { Prisma } from '@prisma/client'
-import { getBrazilEndOfDay, getBrazilNow } from '@/lib/timezone'
 
 function clampPreferredDay(day?: any): number | undefined {
   const n = Number(day)
@@ -11,19 +10,12 @@ function clampPreferredDay(day?: any): number | undefined {
   return Math.floor(n)
 }
 
-function nextOccurrenceOfDay(base: Date, day: number): Date {
-  const d = new Date(base)
-  // always consider strictly after base date
-  const year = d.getFullYear()
-  const month = d.getMonth()
-  if (d.getDate() < day) {
-    return new Date(year, month, day, 0, 0, 0, 0)
-  }
-  return new Date(year, month + 1, day, 0, 0, 0, 0)
-}
+// Nota: assinatura mantém start/end obrigatórios no schema.
+// No regime de caixa, vamos criá-los com placeholders (agora),
+// e só na confirmação do pagamento ajustaremos a janela correta.
 
 // POST /api/client-subscriptions - vender uma assinatura para um cliente
-// body: { clientId, planId, startDate?, endDate?, overridePrice?, preferredRenewalDay?: number, allowImmediateUse?: boolean, paymentMethod?: import('@prisma/client').PaymentMethod, paymentDate?: string }
+// body: { clientId, planId, preferredRenewalDay?: number }
 export async function POST(request: NextRequest) {
   try {
     const user = verifyToken(request)
@@ -31,13 +23,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Apenas o dono pode vender assinaturas' }, { status: 403 })
     }
 
-  const { clientId, planId, startDate, endDate, overridePrice, preferredRenewalDay: prefDayRaw, allowImmediateUse, paymentMethod, paymentDate } = await request.json()
+    const { clientId, planId, preferredRenewalDay: prefDayRaw } = await request.json()
     if (!clientId || !planId) {
       return NextResponse.json({ message: 'clientId e planId são obrigatórios' }, { status: 400 })
     }
 
     // Valida tenant e dados
-    let plan = await prisma.subscriptionPlan.findFirst({ where: { id: planId, tenantId: user.tenantId, isActive: true } })
+  let plan = await (prisma as any).subscriptionPlan.findFirst({ where: { id: planId, tenantId: user.tenantId, isActive: true } })
     if (!plan) {
       const rows = await prisma.$queryRaw<Array<any>>`
         SELECT id, name, price, cycleInDays FROM subscription_plans WHERE id = ${planId} AND tenantId = ${user.tenantId} AND isActive = true LIMIT 1
@@ -71,35 +63,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Start date logic
-    const now = getBrazilNow()
-    let start: Date
-    if (startDate) {
-      start = new Date(startDate)
-    } else if (allowImmediateUse === false && preferredRenewalDay) {
-      start = nextOccurrenceOfDay(now, preferredRenewalDay)
-    } else {
-      start = now
-    }
-
-    // End date logic (alinhado ao dia preferido após (start + ciclo))
-    let end: Date
-    if (endDate) {
-      end = new Date(endDate)
-    } else if (preferredRenewalDay) {
-      const base = new Date(start.getTime() + plan.cycleInDays * 24 * 60 * 60 * 1000)
-      const nextPref = nextOccurrenceOfDay(base, preferredRenewalDay)
-      const dayBefore = new Date(nextPref)
-      dayBefore.setDate(dayBefore.getDate() - 1)
-      end = getBrazilEndOfDay(dayBefore)
-    } else {
-      end = new Date(start.getTime() + plan.cycleInDays * 24 * 60 * 60 * 1000)
-    }
-
-    const priceToCharge = overridePrice != null ? Number(overridePrice) : Number(plan.price)
+    // Placeholders até confirmação de pagamento
+    const now = new Date()
+    const start = now
+    const end = now
 
     const result = await prisma.$transaction(async (tx) => {
-      const sub = await tx.clientSubscription.create({
+      const sub = await (tx as any).clientSubscription.create({
         data: { clientId, planId, startDate: start, endDate: end, paymentStatus: 'PENDING', preferredRenewalDay: preferredRenewalDay }
       })
 

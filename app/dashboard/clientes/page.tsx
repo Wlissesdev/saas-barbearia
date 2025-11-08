@@ -119,10 +119,6 @@ export default function ClientesPage() {
   const [selectedPackageId, setSelectedPackageId] = useState<string>('')
   const [overridePrice, setOverridePrice] = useState<string>('')
   const [preferredRenewalDayPkg, setPreferredRenewalDayPkg] = useState<string>('')
-  const [allowImmediateUsePkg, setAllowImmediateUsePkg] = useState<boolean>(true)
-  const [creditCycleInDaysPkg, setCreditCycleInDaysPkg] = useState<string>('')
-  const [paymentMethodPkg, setPaymentMethodPkg] = useState<string>('')
-  const [paymentDatePkg, setPaymentDatePkg] = useState<string>('')
   const [selling, setSelling] = useState(false)
   const [clientPackagesList, setClientPackagesList] = useState<Array<{
     id: string;
@@ -147,9 +143,6 @@ export default function ClientesPage() {
   const [selectedPlanId, setSelectedPlanId] = useState('')
   const [overridePlanPrice, setOverridePlanPrice] = useState('')
   const [preferredRenewalDaySub, setPreferredRenewalDaySub] = useState<string>('')
-  const [allowImmediateUseSub, setAllowImmediateUseSub] = useState<boolean>(true)
-  const [paymentMethodSub, setPaymentMethodSub] = useState<string>('')
-  const [paymentDateSub, setPaymentDateSub] = useState<string>('')
   // Ações por assinatura
   const [processingSubAction, setProcessingSubAction] = useState<string | null>(null)
   // AlertDialogs de confirmação/estorno
@@ -160,8 +153,8 @@ export default function ClientesPage() {
   const [renewPkgDialog, setRenewPkgDialog] = useState<{ open: boolean; clientPackageId: string; packageId?: string; price: string }>({ open: false, clientPackageId: '', packageId: undefined, price: '' })
   // Novo modal unificado de renovação (com forma de pagamento)
   const [renewModal, setRenewModal] = useState<{ open: boolean; kind: 'SUBSCRIPTION'|'PACKAGE'; id: string; overridePrice: string; paymentMethod: string; paymentDate: string }>({ open: false, kind: 'SUBSCRIPTION', id: '', overridePrice: '', paymentMethod: '', paymentDate: '' })
-  // Novo: confirmar pagamento mensal para pacotes recorrentes
-  const [confirmMonthlyDialog, setConfirmMonthlyDialog] = useState<{ open: boolean; clientPackageId: string; startDate: string; paymentMethod: string; paymentDate: string }>({ open: false, clientPackageId: '', startDate: '', paymentMethod: '', paymentDate: '' })
+  // Novo: confirmar pagamento (primeira venda ou mensalidade de pacote)
+  const [confirmPaymentModal, setConfirmPaymentModal] = useState<{ open: boolean; kind: 'SUBSCRIPTION'|'PACKAGE'; id: string; paymentMethod: string; paymentDate: string; overridePrice: string; mode: 'INITIAL'|'MONTHLY'; cycleStartDate?: string }>({ open: false, kind: 'SUBSCRIPTION', id: '', paymentMethod: '', paymentDate: '', overridePrice: '', mode: 'INITIAL', cycleStartDate: '' })
   // Diálogos de confirmação (com estorno): assinatura e pacote
 
   useEffect(() => {
@@ -310,19 +303,12 @@ export default function ClientesPage() {
     setSelectedPackageId('')
     setOverridePrice('')
     setPreferredRenewalDayPkg('')
-    setAllowImmediateUsePkg(true)
-    setCreditCycleInDaysPkg('')
-    setPaymentMethodPkg('')
-    setPaymentDatePkg('')
     setIsSellPackageOpen(true)
   }
   const openSellSubscription = async (client: Client) => {
     setSelectedClient(client)
     await fetchAvailablePlans()
     setPreferredRenewalDaySub('')
-    setAllowImmediateUseSub(true)
-    setPaymentMethodSub('')
-    setPaymentDateSub('')
     setIsSellSubscriptionOpen(true)
   }
   const openManagePlans = async (client: Client) => {
@@ -681,16 +667,13 @@ export default function ClientesPage() {
       if (selling) return
       setSelling(true)
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      let body: { clientId: string; packageId: string; overridePrice?: number | string; paymentMethod?: string; paymentDate?: string; preferredRenewalDay?: number; allowImmediateUse?: boolean; creditCycleInDays?: number } = {
+      let body: { clientId: string; packageId: string; preferredRenewalDay?: number; overridePrice?: number } = {
         clientId: selectedClient.id,
         packageId: selectedPackageId,
-        overridePrice: overridePrice || undefined,
-        paymentMethod: paymentMethodPkg || undefined,
-        paymentDate: paymentDatePkg || undefined,
       }
       if (preferredRenewalDayPkg) body = { ...body, preferredRenewalDay: Number(preferredRenewalDayPkg) }
-      body = { ...body, allowImmediateUse: Boolean(allowImmediateUsePkg) }
-      if (creditCycleInDaysPkg) body = { ...body, creditCycleInDays: Number(creditCycleInDaysPkg) }
+      const parsed = overridePrice ? Number(String(overridePrice).replace(',', '.')) : undefined
+      if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-packages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -711,15 +694,13 @@ export default function ClientesPage() {
     try {
       setSelling(true)
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      let body: { clientId: string; planId: string; overridePrice?: number; paymentMethod?: string; paymentDate?: string; preferredRenewalDay?: number; allowImmediateUse?: boolean } = {
+      let body: { clientId: string; planId: string; preferredRenewalDay?: number; overridePrice?: number } = {
         clientId: selectedClient.id,
         planId: selectedPlanId,
-        overridePrice: overridePlanPrice ? Number(overridePlanPrice) : undefined,
-        paymentMethod: paymentMethodSub || undefined,
-        paymentDate: paymentDateSub || undefined,
       }
       if (preferredRenewalDaySub) body = { ...body, preferredRenewalDay: Number(preferredRenewalDaySub) }
-      body = { ...body, allowImmediateUse: Boolean(allowImmediateUseSub) }
+      const parsed = overridePlanPrice ? Number(String(overridePlanPrice).replace(',', '.')) : undefined
+      if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-subscriptions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -731,7 +712,6 @@ export default function ClientesPage() {
       setSelectedPlanId('')
       setOverridePlanPrice('')
       setPreferredRenewalDaySub('')
-      setAllowImmediateUseSub(true)
       // Recarregar assinaturas para refletir imediatamente no modal (se abrir novamente)
       await reloadSelectedClientSubscriptions()
     } catch (e) {
@@ -1086,7 +1066,7 @@ export default function ClientesPage() {
       <Card className="bg-[#18181b] border-[#27272a]">
         <CardContent className="p-0">
           {error && (
-            <div className="p-4">
+            <div className="space-y-4">
               <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-lg">
                 Erro ao carregar clientes: {error}
               </div>
@@ -1101,6 +1081,12 @@ export default function ClientesPage() {
             </div>
           )}
           {/* Header da tabela - apenas desktop */}
+                {confirmPaymentModal.kind === 'PACKAGE' && confirmPaymentModal.mode === 'MONTHLY' && (
+                  <div className="space-y-2">
+                    <Label>Início do ciclo (opcional)</Label>
+                    <Input type="datetime-local" value={confirmPaymentModal.cycleStartDate || ''} onChange={(e) => setConfirmPaymentModal(prev => ({ ...prev, cycleStartDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
+                  </div>
+                )}
           <div className="hidden md:grid grid-cols-12 gap-4 p-4 pr-6 lg:pr-8 border-b border-[#27272a] text-sm font-medium text-[#a1a1aa]">
             <div className="col-span-2">Cliente</div>
             <div className="col-span-2">Contato</div>
@@ -1774,16 +1760,29 @@ export default function ClientesPage() {
                               <span className={`text-[10px] px-2 py-0.5 rounded border ${statusClass}`}>{statusLabel}</span>
                             </div>
                             <div className="text-[#a1a1aa] text-xs">
-                              Início {new Date(s.startDate).toLocaleDateString('pt-BR')} • Fim {new Date(s.endDate).toLocaleDateString('pt-BR')}
+                              {s.startDate && s.endDate ? (
+                                <>Início {new Date(s.startDate).toLocaleDateString('pt-BR')} • Fim {new Date(s.endDate).toLocaleDateString('pt-BR')}</>
+                              ) : (
+                                <>Sem janela definida</>
+                              )}
                             </div>
                           </div>
                           <div className="flex flex-col gap-2 items-start shrink-0 sm:min-w-[180px]">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-[#3f3f46] text-[#a1a1aa] hover:bg-[#27272a] inline-flex w-auto px-3 h-8 text-xs"
-                              onClick={() => setRenewModal({ open: true, kind: 'SUBSCRIPTION', id: s.id, overridePrice: '', paymentMethod: '', paymentDate: '' })}
-                            >Renovar</Button>
+                            {paymentStatus === 'PENDING' ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-amber-600 text-amber-300 hover:bg-amber-600/10 inline-flex w-auto px-3 h-8 text-xs"
+                                onClick={() => setConfirmPaymentModal({ open: true, kind: 'SUBSCRIPTION', id: s.id, paymentMethod: '', paymentDate: '', overridePrice: '', mode: 'INITIAL', cycleStartDate: '' })}
+                              >Confirmar pagamento</Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-[#3f3f46] text-[#a1a1aa] hover:bg-[#27272a] inline-flex w-auto px-3 h-8 text-xs"
+                                onClick={() => setRenewModal({ open: true, kind: 'SUBSCRIPTION', id: s.id, overridePrice: '', paymentMethod: '', paymentDate: '' })}
+                              >Renovar</Button>
+                            )}
                             <Button
                               size="sm"
                               variant="outline"
@@ -1867,12 +1866,19 @@ export default function ClientesPage() {
                           </div>
                         </div>
                         <div className="flex gap-2 w-full sm:w-auto sm:flex-col items-stretch sm:items-start shrink-0 sm:min-w-[180px]">
-                          {((p as any).billingType === 'RECURRING') ? (
+                          {paymentStatus === 'PENDING' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-amber-600 text-amber-300 hover:bg-amber-600/10 inline-flex w-full sm:w-auto px-3 h-8 text-xs"
+                              onClick={() => setConfirmPaymentModal({ open: true, kind: 'PACKAGE', id: p.id, paymentMethod: '', paymentDate: '', overridePrice: '', mode: 'INITIAL', cycleStartDate: '' })}
+                            >Confirmar pagamento</Button>
+                          ) : ((p as any).billingType === 'RECURRING') ? (
                             <Button
                               size="sm"
                               variant="outline"
                               className="border-blue-600 text-blue-300 hover:bg-blue-600/10 inline-flex w-full sm:w-auto px-3 h-8 text-xs"
-                              onClick={() => setConfirmMonthlyDialog({ open: true, clientPackageId: p.id, startDate: '', paymentMethod: '', paymentDate: '' })}
+                              onClick={() => setConfirmPaymentModal({ open: true, kind: 'PACKAGE', id: p.id, paymentMethod: '', paymentDate: '', overridePrice: '', mode: 'MONTHLY', cycleStartDate: '' })}
                             >Confirmar pagamento do mês</Button>
                           ) : (
                             <Button
@@ -1900,60 +1906,7 @@ export default function ClientesPage() {
         </DialogContent>
       </Dialog>
 
-        {/* Modal Confirmar Pagamento Mensal (pacote recorrente) */}
-        <Dialog open={confirmMonthlyDialog.open} onOpenChange={(open) => setConfirmMonthlyDialog(prev => ({ ...prev, open }))}>
-          <DialogContent className="bg-[#18181b] border-[#27272a] text-[#ededed] w-[calc(100vw-2rem)] max-w-md sm:w-full sm:max-w-lg mx-auto h-auto sm:max-h-[90vh] flex flex-col rounded-xl">
-            <DialogHeader>
-              <DialogTitle>Confirmar pagamento do mês</DialogTitle>
-              <DialogDescription>Informe (opcional) a data de início do ciclo e os dados do pagamento.</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label>Início do ciclo (opcional)</Label>
-                  <Input type="datetime-local" value={confirmMonthlyDialog.startDate} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, startDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Forma de Pagamento</Label>
-                  <select className="w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={confirmMonthlyDialog.paymentMethod} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, paymentMethod: e.target.value }))}>
-                    <option value="" disabled>Selecione...</option>
-                    <option value="CASH">Dinheiro</option>
-                    <option value="PIX">PIX</option>
-                    <option value="CARD">Cartão</option>
-                    <option value="DEBIT">Débito</option>
-                    <option value="CREDIT">Crédito</option>
-                    <option value="TRANSFER">Transferência</option>
-                  </select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Data do Pagamento (opcional)</Label>
-                <Input type="datetime-local" value={confirmMonthlyDialog.paymentDate} onChange={(e) => setConfirmMonthlyDialog(prev => ({ ...prev, paymentDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="secondary" onClick={() => setConfirmMonthlyDialog(prev => ({ ...prev, open: false }))}>Cancelar</Button>
-              <Button onClick={async () => {
-                try {
-                  if (!confirmMonthlyDialog.clientPackageId) return
-                  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-                  const body: any = {}
-                  if (confirmMonthlyDialog.startDate) body.startDate = confirmMonthlyDialog.startDate
-                  if (confirmMonthlyDialog.paymentMethod) body.paymentMethod = confirmMonthlyDialog.paymentMethod
-                  if (confirmMonthlyDialog.paymentDate) body.paymentDate = confirmMonthlyDialog.paymentDate
-                  const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmMonthlyDialog.clientPackageId)}/confirm-monthly-payment`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
-                  })
-                  if (!res.ok) throw new Error('Falha ao confirmar pagamento mensal')
-                  await loadClientPackagesPage(1)
-                  setConfirmMonthlyDialog(prev => ({ ...prev, open: false }))
-                } catch (e) {
-                  console.error(e)
-                }
-              }} className="bg-tymer-primary hover:bg-tymer-primary/80" disabled={!confirmMonthlyDialog.paymentMethod}>Confirmar</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {/* Modal mensal removido (unificado em confirmPaymentModal) */}
 
       {/* Modal Renovar Plano (assinatura/pacote) com forma de pagamento */}
       <Dialog open={renewModal.open} onOpenChange={(open) => setRenewModal(prev => ({ ...prev, open }))}>
@@ -2017,6 +1970,82 @@ export default function ClientesPage() {
                 console.error(e)
               }
             }} disabled={!renewModal.paymentMethod} className="bg-tymer-primary hover:bg-tymer-primary/80">Confirmar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Novo Modal: Confirmar Pagamento (primeira venda) assinatura/pacote */}
+      <Dialog open={confirmPaymentModal.open} onOpenChange={(open) => setConfirmPaymentModal(prev => ({ ...prev, open }))}>
+        <DialogContent className="bg-[#18181b] border-[#27272a] text-[#ededed] w-[calc(100vw-2rem)] max-w-md sm:w-full sm:max-w-lg mx-auto h-auto sm:max-h-[90vh] flex flex-col rounded-xl">
+          <DialogHeader>
+            <DialogTitle>Confirmar pagamento da {confirmPaymentModal.kind === 'SUBSCRIPTION' ? 'Assinatura' : 'Pacote'}</DialogTitle>
+            <DialogDescription>Registrar recebimento para liberar ciclo e créditos.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Forma de Pagamento</Label>
+                <select className="w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={confirmPaymentModal.paymentMethod} onChange={(e) => setConfirmPaymentModal(prev => ({ ...prev, paymentMethod: e.target.value }))}>
+                  <option value="" disabled>Selecione...</option>
+                  <option value="CASH">Dinheiro</option>
+                  <option value="PIX">PIX</option>
+                  <option value="CARD">Cartão</option>
+                  <option value="DEBIT">Débito</option>
+                  <option value="CREDIT">Crédito</option>
+                  <option value="TRANSFER">Transferência</option>
+                  <option value="PREPAID">Pré-pago</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label>Data do Pagamento (opcional)</Label>
+                <Input type="datetime-local" value={confirmPaymentModal.paymentDate} onChange={(e) => setConfirmPaymentModal(prev => ({ ...prev, paymentDate: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Preço (override opcional)</Label>
+              <Input type="number" step="0.01" value={confirmPaymentModal.overridePrice} onChange={(e) => setConfirmPaymentModal(prev => ({ ...prev, overridePrice: e.target.value }))} className="bg-[#27272a] border-[#3f3f46]" placeholder="Usar preço padrão" />
+            </div>
+            <div className="text-xs text-[#71717a]">Ciclos e datas serão calculados automaticamente conforme preferências definidas na venda.</div>
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setConfirmPaymentModal(prev => ({ ...prev, open: false }))}>Cancelar</Button>
+            <Button onClick={async () => {
+              try {
+                if (!confirmPaymentModal.paymentMethod || !confirmPaymentModal.id) return
+                const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
+                const overrideParsed = confirmPaymentModal.overridePrice ? Number(String(confirmPaymentModal.overridePrice).replace(',', '.')) : undefined
+                if (confirmPaymentModal.kind === 'SUBSCRIPTION') {
+                  let body: { paymentMethod: string; paymentDate?: string; amountOverride?: number } = { paymentMethod: confirmPaymentModal.paymentMethod }
+                  if (confirmPaymentModal.paymentDate) body.paymentDate = confirmPaymentModal.paymentDate
+                  if (overrideParsed && Number.isFinite(overrideParsed) && overrideParsed > 0) body.amountOverride = overrideParsed
+                  const res = await fetch(`/api/client-subscriptions/${encodeURIComponent(confirmPaymentModal.id)}/confirm-payment`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
+                  })
+                  if (!res.ok) throw new Error('Falha ao confirmar pagamento da assinatura')
+                  await reloadSelectedClientSubscriptions()
+                } else {
+                  let body: { paymentMethod: string; paymentDate?: string; amountOverride?: number; startDate?: string } = { paymentMethod: confirmPaymentModal.paymentMethod }
+                  if (confirmPaymentModal.paymentDate) body.paymentDate = confirmPaymentModal.paymentDate
+                  if (overrideParsed && Number.isFinite(overrideParsed) && overrideParsed > 0) body.amountOverride = overrideParsed
+                  if (confirmPaymentModal.mode === 'MONTHLY') {
+                    if (confirmPaymentModal.cycleStartDate) body.startDate = confirmPaymentModal.cycleStartDate
+                    const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmPaymentModal.id)}/confirm-monthly-payment`, {
+                      method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
+                    })
+                    if (!res.ok) throw new Error('Falha ao confirmar pagamento mensal do pacote')
+                  } else {
+                    const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmPaymentModal.id)}/confirm-payment`, {
+                      method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
+                    })
+                    if (!res.ok) throw new Error('Falha ao confirmar pagamento do pacote')
+                  }
+                  await loadClientPackagesPage(1)
+                }
+                setConfirmPaymentModal(prev => ({ ...prev, open: false }))
+              } catch (e) {
+                console.error(e)
+              }
+            }} disabled={!confirmPaymentModal.paymentMethod} className="bg-tymer-primary hover:bg-tymer-primary/80">Confirmar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2127,32 +2156,6 @@ export default function ClientesPage() {
               <Label>Preço (opcional)</Label>
               <Input type="number" step="0.01" placeholder="Usar preço do pacote" value={overridePrice} onChange={e => setOverridePrice(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
             </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Forma de Pagamento</Label>
-                <select className="w-full max-w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={paymentMethodPkg} onChange={(e) => setPaymentMethodPkg(e.target.value)}>
-                  <option value="" disabled>Selecione...</option>
-                  <option value="CASH">Dinheiro</option>
-                  <option value="PIX">PIX</option>
-                  <option value="CARD">Cartão</option>
-                  <option value="DEBIT">Débito</option>
-                  <option value="CREDIT">Crédito</option>
-                  <option value="TRANSFER">Transferência</option>
-                  <option value="PREPAID">Pré-pago</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Data do Pagamento (opcional)</Label>
-                <Input type="datetime-local" value={paymentDatePkg} onChange={(e) => setPaymentDatePkg(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
-              </div>
-            </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label>Ciclo de créditos (dias)</Label>
-                  <Input type="number" min={1} placeholder="30" value={creditCycleInDaysPkg} onChange={(e) => setCreditCycleInDaysPkg(e.target.value)} className="bg-[#27272a] border-[#3f3f46]" />
-                  <p className="text-xs text-[#71717a]">Se vazio, será usado 30 dias por padrão.</p>
-                </div>
-              </div>
             <div className="space-y-2">
               <Label>Dia preferencial para renovação/vencimento</Label>
               <select
@@ -2165,22 +2168,12 @@ export default function ClientesPage() {
                   <option key={d} value={String(d)}>{d}</option>
                 ))}
               </select>
-              <p className="text-xs text-[#71717a]">Se definido, a validade será alinhada ao dia escolhido. Para iniciar apenas no próximo dia escolhido, desmarque "Permitir uso imediato".</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                id="allow-immediate-pkg"
-                type="checkbox"
-                checked={allowImmediateUsePkg}
-                onChange={(e) => setAllowImmediateUsePkg(e.target.checked)}
-                className="h-4 w-4 rounded border-[#3f3f46] bg-[#27272a] text-tymer-primary focus:ring-tymer-primary"
-              />
-              <label htmlFor="allow-immediate-pkg" className="text-sm text-[#a1a1aa]">Permitir uso imediato</label>
+              <p className="text-xs text-[#71717a]">Se definido, ao confirmar o pagamento os ciclos futuros serão alinhados a este dia.</p>
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-3 flex-col sm:flex-row flex-shrink-0">
             <Button variant="secondary" onClick={() => setIsSellPackageOpen(false)} disabled={selling} className="w-full sm:w-auto">Cancelar</Button>
-            <Button onClick={sellPackage} className="w-full sm:w-auto bg-tymer-primary hover:bg-tymer-primary/80" disabled={selling || !paymentMethodPkg || !selectedPackageId}>{selling ? 'Confirmando…' : 'Confirmar'}</Button>
+            <Button onClick={sellPackage} className="w-full sm:w-auto bg-tymer-primary hover:bg-tymer-primary/80" disabled={selling || !selectedPackageId}>{selling ? 'Confirmando…' : 'Confirmar'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2207,25 +2200,6 @@ export default function ClientesPage() {
               <Label>Preço (opcional)</Label>
               <Input type="number" step="0.01" placeholder="Usar preço do plano" value={overridePlanPrice} onChange={e => setOverridePlanPrice(e.target.value)} className="bg-[#27272a] border-[#3f3f46] w-full max-w-full" />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Forma de Pagamento</Label>
-                <select className="w-full max-w-full bg-[#27272a] border-[#3f3f46] rounded px-3 py-2" value={paymentMethodSub} onChange={(e) => setPaymentMethodSub(e.target.value)}>
-                  <option value="" disabled>Selecione...</option>
-                  <option value="CASH">Dinheiro</option>
-                  <option value="PIX">PIX</option>
-                  <option value="CARD">Cartão</option>
-                  <option value="DEBIT">Débito</option>
-                  <option value="CREDIT">Crédito</option>
-                  <option value="TRANSFER">Transferência</option>
-                  <option value="PREPAID">Pré-pago</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Data do Pagamento (opcional)</Label>
-                <Input type="datetime-local" value={paymentDateSub} onChange={(e) => setPaymentDateSub(e.target.value)} className="bg-[#27272a] border-[#3f3f46] w-full max-w-full" />
-              </div>
-            </div>
             <div className="space-y-2">
               <Label>Dia preferencial para renovação/vencimento</Label>
               <select
@@ -2238,22 +2212,12 @@ export default function ClientesPage() {
                   <option key={d} value={String(d)}>{d}</option>
                 ))}
               </select>
-              <p className="text-xs text-[#71717a]">Se definido, os ciclos serão alinhados a esse dia. Para iniciar apenas no próximo dia escolhido, desmarque "Permitir uso imediato".</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                id="allow-immediate-sub"
-                type="checkbox"
-                checked={allowImmediateUseSub}
-                onChange={(e) => setAllowImmediateUseSub(e.target.checked)}
-                className="h-4 w-4 rounded border-[#3f3f46] bg-[#27272a] text-tymer-primary focus:ring-tymer-primary"
-              />
-              <label htmlFor="allow-immediate-sub" className="text-sm text-[#a1a1aa]">Permitir uso imediato</label>
+              <p className="text-xs text-[#71717a]">Se definido, ao confirmar o pagamento os ciclos serão alinhados a este dia.</p>
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-3 flex-col sm:flex-row">
             <Button variant="secondary" onClick={() => setIsSellSubscriptionOpen(false)} disabled={selling} className="w-full sm:w-auto">Cancelar</Button>
-            <Button onClick={sellSubscription} className="w-full sm:w-auto bg-tymer-primary hover:bg-tymer-primary/80" disabled={selling || !selectedPlanId || !paymentMethodSub}>{selling ? 'Confirmando…' : 'Confirmar'}</Button>
+            <Button onClick={sellSubscription} className="w-full sm:w-auto bg-tymer-primary hover:bg-tymer-primary/80" disabled={selling || !selectedPlanId}>{selling ? 'Confirmando…' : 'Confirmar'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
