@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
         }
       }
     } catch (error) {
-      console.warn('Erro ao parsear businessConfig:', error)
+      console.warn('Invalid businessConfig JSON for tenant:', user.tenantId)
       businessConfig = {}
     }
     
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
         }
       }
     } catch (e) {
-      console.warn('Erro ao parsear fixedCosts:', e)
+      console.warn('Invalid fixedCosts JSON for tenant:', user.tenantId)
       fixedCosts = []
     }
 
@@ -81,7 +81,6 @@ export async function GET(request: NextRequest) {
       slotInterval: tenant.slotInterval ?? 5
     }
     
-    console.log('Business data encontrado:', businessData)
     
     return NextResponse.json({ 
       businessData,
@@ -102,7 +101,7 @@ export async function PUT(request: NextRequest) {
     const user = verifyToken(request)
   const { name, email, phone, address, customLink, logo, instagram, fixedCosts, slotInterval } = await request.json()
     
-    console.log('PUT business data - Dados:', { name, email, phone, address, customLink, logo: logo ? 'Logo incluída' : 'Sem logo', tenantId: user.tenantId })
+    console.log('PUT business data - tenant:', user.tenantId, 'fields:', Object.keys({ name, email, phone, address, customLink, logo, instagram, fixedCosts, slotInterval }))
     
     if (!name) {
       return NextResponse.json(
@@ -139,7 +138,7 @@ export async function PUT(request: NextRequest) {
       } as any
     })
     
-    console.log('Dados do estabelecimento atualizados:', tenant.id)
+    console.log('Business settings updated for tenant:', tenant.id)
     
     return NextResponse.json({ 
       message: 'Dados do estabelecimento atualizados com sucesso',
