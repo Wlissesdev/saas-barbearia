@@ -41,7 +41,6 @@ export function useWhatsAppStats() {
       }
       
       // Obter token do localStorage
-      const token = localStorage.getItem('auth_token')
       
       if (process.env.NODE_ENV === 'development') {
         console.log('🔍 [Hook] Token encontrado:', token ? '✅ Sim' : '❌ Não')
@@ -52,7 +51,6 @@ export function useWhatsAppStats() {
       }
 
       if (token) {
-        headers['Authorization'] = `Bearer ${token}`
       }
       
       const response = await fetch('/api/whatsapp/stats', { headers })
