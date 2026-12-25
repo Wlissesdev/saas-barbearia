@@ -39,8 +39,7 @@ export default function SubscriptionPage() {
         setRefreshingToken(true)
         const res = await fetch('/api/auth/refresh-token')
         if (res.ok) {
-          const data = await res.json()
-          localStorage.setItem('auth_token', data.token)
+          // O servidor renova o cookie HttpOnly; apenas atualize os dados de assinatura.
           await refresh()
         }
         // Após sincronizar uma vez, remover o parâmetro para evitar loops
