@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/hooks/use-auth'
 import { Plus, Edit, Trash2, PackageMinus } from 'lucide-react'
 
 interface Product {
@@ -22,7 +21,6 @@ interface Product {
 }
 
 export default function InventoryPage() {
-  const { token } = useAuth()
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [summary, setSummary] = useState<{ totalCostValue: number; belowMinCount: number; potentialProfit: number } | null>(null)
@@ -43,10 +41,7 @@ export default function InventoryPage() {
   })
   const [stockQuantity, setStockQuantity] = useState('0')
 
-  const headers = useMemo(() => ({
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  }), [token])
+  const headers = useMemo(() => ({ 'Content-Type': 'application/json' }), [])
 
   async function fetchProducts() {
     setLoading(true)
@@ -85,7 +80,7 @@ export default function InventoryPage() {
     fetchProducts()
     fetchSummary()
     fetchRanking()
-  }, [token])
+  }, []
 
   function resetForm(p?: Product) {
     if (p) {
