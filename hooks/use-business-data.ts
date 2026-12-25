@@ -37,10 +37,6 @@ export function useBusinessData() {
       setLoading(true)
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-      
       const response = await fetch('/api/business', {
         method: 'GET',
         headers: {
@@ -84,11 +80,7 @@ export function useBusinessData() {
       setSaving(true)
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-  const dataToUpdate = { ...businessData, ...newBusinessData }
+      const dataToUpdate = { ...businessData, ...newBusinessData }
 
       const response = await fetch('/api/business', {
         method: 'PUT',
