@@ -96,9 +96,7 @@ export default function WhatsAppPage() {
   const saveFeedback = async (partial: { enabled?: boolean; delayMinutes?: number }) => {
     try {
       setIsSavingFeedback(true)
-      const token = localStorage.getItem('auth_token')
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      if (token) headers['Authorization'] = `Bearer ${token}`
       const res = await fetch('/api/settings/feedback', {
         method: 'POST',
         headers,
@@ -128,9 +126,7 @@ export default function WhatsAppPage() {
     const loadFeedback = async () => {
       try {
         setLoadingFeedback(true)
-        const token = localStorage.getItem('auth_token')
         const headers: Record<string, string> = { 'Accept': 'application/json' }
-        if (token) headers['Authorization'] = `Bearer ${token}`
         const res = await fetch('/api/settings/feedback', { headers })
         if (res.ok) {
           const data = await res.json()
