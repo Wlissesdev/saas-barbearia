@@ -44,23 +44,12 @@ export function getJwtSecret(): string {
   return secret
 }
 
-// Extrai token de múltiplas fontes para compatibilidade gradual
+// Accept only explicit Bearer integrations or the server-issued HttpOnly session cookie.
 function extractToken(request: NextRequest): string | null {
-  // 1. Authorization: Bearer
   const authHeader = request.headers.get('authorization')
-  if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.substring(7)
-  }
-  // 2. Cookie moderno auth_token
-  const cookieAuth = request.cookies.get('auth_token')?.value
-  if (cookieAuth) return cookieAuth
-  // 3. Cookie legado token
-  const legacy = request.cookies.get('token')?.value
-  if (legacy) return legacy
-  // 4. Header alternativo x-auth-token
-  const alt = request.headers.get('x-auth-token')
-  if (alt) return alt
-  return null
+  const bearer = authHeader?.match(/^Bearer\\s+(.+)$/i)?.[1]
+  if (bearer) return bearer
+  return request.cookies.get('auth_token')?.value || null
 }
 
 // Função principal de verificação importada pelas rotas
