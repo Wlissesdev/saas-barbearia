@@ -25,11 +25,9 @@ export function useWhatsAppStatus() {
       throw new Error('Usuário não autenticado')
     }
 
-    const token = localStorage.getItem('auth_token') || localStorage.getItem('token')
 
     const response = await fetch(`/api/tenants/${user.tenantId}/whatsapp/${endpoint}`, {
       headers: {
-        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
         ...options.headers,
       },
