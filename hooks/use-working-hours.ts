@@ -23,7 +23,6 @@ export function useWorkingHours() {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -31,7 +30,6 @@ export function useWorkingHours() {
       const response = await fetch('/api/working-hours', {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       })
@@ -65,7 +63,6 @@ export function useWorkingHours() {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -73,7 +70,6 @@ export function useWorkingHours() {
       const response = await fetch('/api/working-hours', {
         method: 'PUT',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
