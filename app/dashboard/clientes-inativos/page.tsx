@@ -83,7 +83,6 @@ export default function ClientesInativosPage() {
       notification.info({ title: "Enviando", description: `Disparando mensagens para ${selectedClients.length} cliente(s)...` })
       
       // Obter token de autenticação
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         notification.error("Token de autenticação não encontrado")
         return
@@ -94,7 +93,6 @@ export default function ClientesInativosPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           clientIds: selectedClients,
