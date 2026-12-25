@@ -357,11 +357,9 @@ export default function FinanceiroPage() {
     if (from) params.append('from', from)
     if (to) params.append('to', to)
     if (professional) params.append('professionalId', professional)
-    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
     const res = await fetch(`/api/appointments${params.toString() ? `?${params.toString()}` : ''}`, {
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
     })
     if (!res.ok) return { appointments: [] as any[] }
