@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const businessName = typeof body?.businessName === 'string' ? body.businessName.trim().slice(0, 120) : undefined
     const phone = typeof body?.phone === 'string' ? body.phone.trim().slice(0, 30) : undefined
 
-    if (name.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 || !password || Buffer.byteLength(password, 'utf8') > 72) {
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !password || Buffer.byteLength(password, 'utf8') > 72) {
       return NextResponse.json(
         { message: 'Nome, email e senha são obrigatórios' },
         { status: 400 }
