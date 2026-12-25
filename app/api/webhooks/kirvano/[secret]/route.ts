@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
+import { timingSafeEqual } from 'node:crypto'
 import { generateSecurePassword, sendWelcomeEmail, sendSubscriptionCanceledEmail, sendGenericNoticeEmail } from '@/lib/email'
 import { getBrazilNow } from '@/lib/timezone'
 
@@ -66,21 +67,21 @@ function normalizeToBrazilEndOfDay(date: Date): Date {
 }
 
 export async function POST(request: NextRequest, { params }: { params: { secret: string } }) {
-  const secretFromUrl = params.secret;
-  const expectedSecret = process.env.KIRVANO_WEBHOOK_SECRET_PATH;
+  const secretFromUrl = params.secret || '';
+  const expectedSecret = process.env.KIRVANO_WEBHOOK_SECRET_PATH || '';
+  const supplied = Buffer.from(secretFromUrl);
+  const expected = Buffer.from(expectedSecret);
+  const validSecret = supplied.length > 0
+    && expected.length > 0
+    && supplied.length === expected.length
+    && timingSafeEqual(supplied, expected);
 
-  // Validação de segurança da URL
-  if (!secretFromUrl || secretFromUrl !== expectedSecret) {
-    console.warn(`🚨 Tentativa de acesso ao webhook com chave secreta inválida: [${secretFromUrl}]`);
-    console.warn(`🔑 Chave esperada: [${expectedSecret}]`);
-    return NextResponse.json(
-      { error: "Unauthorized" }, 
-      { status: 401 }
-    );
+  if (!validSecret) {
+    console.warn('[kirvano-webhook] rejected request: invalid path credential');
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  console.log("✅ Chave secreta do webhook validada com sucesso.");
-  console.log("🚀 --- NOVO WEBHOOK RECEBIDO DA KIRVANO (Validação por URL ativa) ---");
+  console.log("[kirvano-webhook] authenticated event received");
 
   try {
     // 1. Ler e processar o corpo da requisição
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: { secret:
       )
     }
 
-    console.log("📱 Webhook data recebido:", JSON.stringify(webhookData, null, 2));
+    console.log('[kirvano-webhook] event type:', String(webhookData?.event || 'unknown').slice(0, 60));
 
     // Processar eventos da Kirvano
     switch (webhookData.event) {
@@ -159,7 +160,7 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
     const subscriptionEndDate = webhookData.plan.next_charge_date
     const kirvanoSubscriptionId = webhookData.subscription_id || webhookData.sale_id
     
-    console.log(`📧 Cliente: ${customerName} (${customerEmail})`)
+    console.log('[kirvano-webhook] customer event received')
     console.log(`💎 Plano: ${planName}`)
     console.log(`📅 Próxima cobrança: ${subscriptionEndDate}`)
     
@@ -215,7 +216,7 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
       
     } else {
       // TENANT NOVO: Criar com onboarding completo
-      console.log(`🆕 Criando novo tenant para email: ${customerEmail}`)
+      console.log('[kirvano-webhook] provisioning new tenant')
       
       // 1. Gerar senha segura
       const temporaryPassword = generateSecurePassword(12)
@@ -282,16 +283,16 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
           )
         
         if (emailSent) {
-          console.log(`✅ Email de boas-vindas enviado para: ${newTenant.email}`)
+          console.log('[kirvano-webhook] welcome email sent')
         } else {
-          console.error(`❌ Falha ao enviar email de boas-vindas para: ${newTenant.email}`)
+          console.error('[kirvano-webhook] welcome email failed')
         }
       } catch (emailError) {
         console.error('❌ Erro ao enviar email de boas-vindas:', emailError)
         // Continua sem falhar, pois o tenant já foi criado
       }
       
-      console.log(`🎉 Onboarding automático concluído para tenant: ${newTenant.email}`)
+      console.log('[kirvano-webhook] onboarding completed')
     }
     
   } catch (error) {
@@ -308,7 +309,7 @@ async function handleSubscriptionCanceledOrExpired(webhookData: KirvanoWebhookEv
     
     // 1. Extrair email do cliente
     const customerEmail = webhookData.customer.email
-    console.log(`📧 Cancelando/Expirando assinatura para: ${customerEmail}`)
+    console.log('[kirvano-webhook] cancellation event received')
     
     // 2. Encontrar o tenant correspondente
     const tenant = await prisma.tenant.findUnique({
@@ -318,7 +319,7 @@ async function handleSubscriptionCanceledOrExpired(webhookData: KirvanoWebhookEv
     })
     
     if (!tenant) {
-      console.error(`❌ Tenant não encontrado para email: ${customerEmail}`)
+      console.warn('[kirvano-webhook] tenant not found for event')
       return
     }
     
@@ -356,7 +357,7 @@ async function handleSubscriptionRenewed(webhookData: KirvanoWebhookEvent) {
     const customerEmail = webhookData.customer.email
     const newExpirationDate = webhookData.plan.next_charge_date
     
-    console.log(`📧 Renovando assinatura para: ${customerEmail}`)
+    console.log('[kirvano-webhook] renewal event received')
     console.log(`📅 Nova data de expiração: ${newExpirationDate}`)
     
     // 2. Encontrar o tenant correspondente
@@ -367,7 +368,7 @@ async function handleSubscriptionRenewed(webhookData: KirvanoWebhookEvent) {
     })
     
     if (!tenant) {
-      console.error(`❌ Tenant não encontrado para email: ${customerEmail}`)
+      console.warn('[kirvano-webhook] tenant not found for event')
       return
     }
     
