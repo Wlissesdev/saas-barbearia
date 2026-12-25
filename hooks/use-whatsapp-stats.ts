@@ -40,20 +40,12 @@ export function useWhatsAppStats() {
         console.log('📊 [Hook] Carregando estatísticas WhatsApp...')
       }
       
-      // Obter token do localStorage
       
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔍 [Hook] Token encontrado:', token ? '✅ Sim' : '❌ Não')
-      }
-
-      const headers: Record<string, string> = {
+const headers: Record<string, string> = {
         'Accept': 'application/json'
       }
 
-      if (token) {
-      }
-      
-      const response = await fetch('/api/whatsapp/stats', { headers })
+const response = await fetch('/api/whatsapp/stats', { headers })
       
       if (process.env.NODE_ENV === 'development') {
         console.log('📊 [Hook] Response status:', response.status)
