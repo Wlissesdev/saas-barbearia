@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from '@/hooks/use-toast'
 
 export default function MeuPerfilPage() {
-  const { user, token } = useAuth()
+  const { user } = useAuth()
   const router = useRouter()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -41,7 +41,6 @@ export default function MeuPerfilPage() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ currentPassword, newPassword })
       })
