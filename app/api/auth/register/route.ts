@@ -105,7 +105,6 @@ export async function POST(request: NextRequest) {
     // A senha original nunca deve ser enviada por e-mail.
     const response = NextResponse.json({
       user: userResponse,
-      token,
       message: 'Conta criada com sucesso'
     })
     response.cookies.set('auth_token', token, {
