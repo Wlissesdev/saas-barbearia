@@ -35,12 +35,7 @@ export function useSubscription() {
     try {
       setLoading(true)
       
-      // Obter token do localStorage
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-      const response = await fetch('/api/subscription/info', {
+const response = await fetch('/api/subscription/info', {
         headers: {
           'Content-Type': 'application/json'
         }
@@ -67,12 +62,7 @@ export function useSubscription() {
     if (!user?.id) return
 
     try {
-      // Obter token do localStorage
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-      const response = await fetch('/api/subscription/limits', {
+const response = await fetch('/api/subscription/limits', {
         headers: {
           'Content-Type': 'application/json'
         }
@@ -138,12 +128,7 @@ export function useSubscription() {
     }
 
     try {
-      // Obter token do localStorage
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-      const response = await fetch('/api/subscriptions/manage-portal', {
+const response = await fetch('/api/subscriptions/manage-portal', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
