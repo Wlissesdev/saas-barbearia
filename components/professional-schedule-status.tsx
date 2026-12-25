@@ -42,17 +42,14 @@ export function ProfessionalScheduleStatus({
 
   const checkSystemCapabilities = async () => {
     try {
-      const token = localStorage.getItem('auth_token')
       if (!token || !professionalId) return
 
       // Verificar se profissional tem horários configurados
       const schedulesResponse = await fetch(`/api/professionals/${professionalId}/schedules`, {
-        headers: { 'Authorization': `Bearer ${token}` }
       })
 
       const exceptionsResponse = await fetch(
         `/api/professionals/${professionalId}/exceptions?start_date=${new Date().toISOString().split('T')[0]}&end_date=${new Date().toISOString().split('T')[0]}`,
-        { headers: { 'Authorization': `Bearer ${token}` } }
       )
 
       const schedulesData = schedulesResponse.ok ? await schedulesResponse.json() : null
