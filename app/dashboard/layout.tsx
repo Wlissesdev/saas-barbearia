@@ -121,25 +121,8 @@ export default function DashboardLayout({
     )
   }
 
-  // Determinar se assinatura está bloqueada (token enriquecido pode não estar no contexto; usar businessInfo se tiver ou fallback user)
-  // Como não temos diretamente isActive aqui via contexto enriquecido, assumimos que logout/middleware já tratam.
-  // Para reforço: considerar custom claim armazenado no localStorage.
-  const isSubscriptionBlocked = typeof window !== 'undefined' && !localStorage.getItem('auth_token') ? false : false
-
-  // Bloqueio de navegação: ler token para extrair isActive (operação leve client-side)
-  let tokenIsActive: boolean | null = null
-  if (typeof window !== 'undefined') {
-    try {
-      const raw = localStorage.getItem('auth_token')
-      if (raw) {
-        const payloadBase64 = raw.split('.')[1]
-        const decoded = JSON.parse(atob(payloadBase64))
-        tokenIsActive = decoded.isActive
-      }
-    } catch {
-      tokenIsActive = null
-    }
-  }
+  // O status da assinatura vem da sessão validada pelo servidor, nunca de um JWT no navegador.
+  const tokenIsActive = user.isActive ?? null
   const navigationLocked = tokenIsActive === false
 
   return (
