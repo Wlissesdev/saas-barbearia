@@ -1,31 +1,40 @@
 // API utilities and authentication helpers
-
 import jwt from 'jsonwebtoken'
 import { NextRequest } from 'next/server'
+import { getJwtSecret } from '@/lib/auth'
 
 export interface AuthenticatedUser {
   userId: string
+  tenantId: string
   email: string
 }
 
 export function verifyToken(request: NextRequest): AuthenticatedUser {
   const authHeader = request.headers.get('authorization')
-  
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    throw new Error('Token de autorização não fornecido')
+  const bearerToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]
+  const cookieToken = request.cookies.get('auth_token')?.value
+  const token = bearerToken || cookieToken
+
+  if (!token) {
+    throw new Error('Sessão não fornecida')
   }
 
-  const token = authHeader.replace('Bearer ', '')
-  
   try {
-    const decoded = jwt.verify(
-      token, 
-      process.env.NEXTAUTH_SECRET || 'fallback-secret'
-    ) as AuthenticatedUser
-    
-    return decoded
-  } catch (error) {
-    throw new Error('Token inválido ou expirado')
+    const decoded = jwt.verify(token, getJwtSecret()) as Partial<AuthenticatedUser>
+    if (
+      typeof decoded.userId !== 'string' ||
+      typeof decoded.tenantId !== 'string' ||
+      typeof decoded.email !== 'string'
+    ) {
+      throw new Error('Token sem identidade/tenant válidos')
+    }
+    return {
+      userId: decoded.userId,
+      tenantId: decoded.tenantId,
+      email: decoded.email,
+    }
+  } catch {
+    throw new Error('Sessão inválida ou expirada')
   }
 }
 
@@ -59,20 +68,18 @@ export function validateRequired(data: any, fields: string[]): string | null {
 // Formatação de telefone
 export function formatPhone(phone: string): string {
   const cleaned = phone.replace(/\D/g, '')
-  
   if (cleaned.length === 11) {
     return cleaned.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
-  } else if (cleaned.length === 10) {
+  }
+  if (cleaned.length === 10) {
     return cleaned.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')
   }
-  
   return phone
 }
 
 // Validação de email
 export function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return emailRegex.test(email)
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
 // Formatação de preço
@@ -95,10 +102,8 @@ export function isTimeSlotAvailable(
   existingAppointments: Array<{ dateTime: Date; duration: number }>
 ): boolean {
   const appointmentEnd = new Date(appointmentTime.getTime() + duration * 60000)
-  
   return !existingAppointments.some(existing => {
     const existingEnd = new Date(existing.dateTime.getTime() + existing.duration * 60000)
-    
     return (
       (appointmentTime >= existing.dateTime && appointmentTime < existingEnd) ||
       (appointmentEnd > existing.dateTime && appointmentEnd <= existingEnd) ||
