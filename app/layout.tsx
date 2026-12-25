@@ -5,7 +5,6 @@ import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
 import { AuthProvider } from '@/hooks/use-auth'
 
-// Configuração da fonte Inter (principal)
 const inter = Inter({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700'],
@@ -13,7 +12,6 @@ const inter = Inter({
   display: 'swap',
 })
 
-// Configuração da fonte Poppins (secundária)
 const poppins = Poppins({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700'],
@@ -21,38 +19,26 @@ const poppins = Poppins({
   display: 'swap',
 })
 
-// Configuração da fonte Lufga (identidade visual TymerBook)
 const lufga = localFont({
   src: [
-    {
-      path: '../public/fonts/Lufga-Regular.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/Lufga-Medium.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/Lufga-SemiBold.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/Lufga-Bold.woff2',
-      weight: '700',
-      style: 'normal',
-    },
+    { path: '../public/fonts/Lufga-Regular.woff2', weight: '400', style: 'normal' },
+    { path: '../public/fonts/Lufga-Medium.woff2', weight: '500', style: 'normal' },
+    { path: '../public/fonts/Lufga-SemiBold.woff2', weight: '600', style: 'normal' },
+    { path: '../public/fonts/Lufga-Bold.woff2', weight: '700', style: 'normal' },
   ],
   display: 'swap',
   variable: '--font-lufga',
 })
 
 export const metadata: Metadata = {
-  title: 'TymerBook',
-  description: 'TymerBook - A Plataforma de Agendamento Mais Completa do Brasil!',
-  generator: 'gabale',
+  title: {
+    default: 'TymerBook | Gestão para barbearias',
+    template: '%s | TymerBook',
+  },
+  applicationName: 'TymerBook',
+  description:
+    'Organize agendamentos, clientes, profissionais e a rotina financeira da sua barbearia em uma única plataforma.',
+  metadataBase: new URL('https://saas-barbearia-nine.vercel.app'),
 }
 
 export default function RootLayout({
