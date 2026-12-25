@@ -46,6 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // HttpOnly cookie is now the only persistent authentication credential.
     localStorage.removeItem('auth_token')
     localStorage.removeItem('auth_user')
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
 
     const restoreSession = async () => {
       try {
