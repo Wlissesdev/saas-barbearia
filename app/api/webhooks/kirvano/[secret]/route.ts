@@ -89,7 +89,7 @@ export async function POST(request: NextRequest, { params }: { params: { secret:
     try {
       webhookData = await request.json()
     } catch (error) {
-      console.error('❌ Erro ao parsear JSON do webhook:', error)
+      console.warn('[kirvano-webhook] invalid JSON body')
       return NextResponse.json(
         { error: 'Invalid JSON payload' },
         { status: 400 }
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest, { params }: { params: { secret:
     )
 
   } catch (error) {
-    console.error('❌ Erro interno ao processar webhook da Kirvano:', error)
+    console.error('[kirvano-webhook] event handler failed', error instanceof Error ? error.name : 'unknown')
     
     // Mesmo com erro interno, retornamos 200 para não ficar reprocessando
     return NextResponse.json(
@@ -161,8 +161,8 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
     const kirvanoSubscriptionId = webhookData.subscription_id || webhookData.sale_id
     
     console.log('[kirvano-webhook] customer event received')
-    console.log(`💎 Plano: ${planName}`)
-    console.log(`📅 Próxima cobrança: ${subscriptionEndDate}`)
+    console.log('[kirvano-webhook] plan event received')
+    console.log('[kirvano-webhook] subscription date received')
     
     // 2. Implementar lógica "Find or Create"
     let tenant = await prisma.tenant.findUnique({
@@ -288,7 +288,7 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
           console.error('[kirvano-webhook] welcome email failed')
         }
       } catch (emailError) {
-        console.error('❌ Erro ao enviar email de boas-vindas:', emailError)
+        console.warn('[kirvano-webhook] welcome email failed')
         // Continua sem falhar, pois o tenant já foi criado
       }
       
@@ -296,7 +296,7 @@ async function handleSaleApproved(webhookData: KirvanoWebhookEvent) {
     }
     
   } catch (error) {
-    console.error('❌ Erro ao processar SALE_APPROVED:', error)
+    console.error('[kirvano-webhook] sale event failed', error instanceof Error ? error.name : 'unknown')
     throw error
   }
 }
@@ -337,13 +337,13 @@ async function handleSubscriptionCanceledOrExpired(webhookData: KirvanoWebhookEv
     try {
       await sendSubscriptionCanceledEmail(tenant.name || tenant.email, tenant.email, tenant.businessPlan)
     } catch (e) {
-      console.error('✉️ Erro ao enviar email de cancelamento:', e)
+      console.warn('[kirvano-webhook] cancellation email failed')
     }
     
     console.log(`✅ Assinatura ${eventType.toLowerCase()} para tenant ${tenant.id} - Marcado inativo (sem downgrade para FREE)`) 
     
   } catch (error) {
-    console.error(`❌ Erro ao processar ${webhookData.event}:`, error)
+    console.error('[kirvano-webhook] cancellation event failed', error instanceof Error ? error.name : 'unknown')
     throw error
   }
 }
@@ -358,7 +358,7 @@ async function handleSubscriptionRenewed(webhookData: KirvanoWebhookEvent) {
     const newExpirationDate = webhookData.plan.next_charge_date
     
     console.log('[kirvano-webhook] renewal event received')
-    console.log(`📅 Nova data de expiração: ${newExpirationDate}`)
+    console.log('[kirvano-webhook] renewal date received')
     
     // 2. Encontrar o tenant correspondente
     const tenant = await prisma.tenant.findUnique({
@@ -396,7 +396,7 @@ async function handleSubscriptionRenewed(webhookData: KirvanoWebhookEvent) {
     console.log(`✅ Assinatura renovada para tenant ${tenant.id} até ${subscriptionEnd.toISOString()}`)
     
   } catch (error) {
-    console.error('❌ Erro ao processar SUBSCRIPTION_RENEWED:', error)
+    console.error('[kirvano-webhook] renewal event failed', error instanceof Error ? error.name : 'unknown')
     throw error
   }
 }
@@ -413,7 +413,7 @@ async function handleSubscriptionRefunded(webhookData: KirvanoWebhookEvent) {
 
     const tenant = await prisma.tenant.findUnique({ where: { email: customerEmail } })
     if (!tenant) {
-      console.warn(`⚠️ Tenant não encontrado para reembolso: ${customerEmail}`)
+      console.warn('[kirvano-webhook] refund tenant not found')
       return
     }
 
@@ -432,7 +432,7 @@ async function handleSubscriptionRefunded(webhookData: KirvanoWebhookEvent) {
       }
     })
 
-    console.log(`✅ Reembolso processado: tenant ${tenant.id} (${customerEmail}) desativado.`)
+    console.log('[kirvano-webhook] refund processed for tenant:', tenant.id)
 
     // Enviar email de notificação de reembolso
     try {
@@ -449,10 +449,10 @@ async function handleSubscriptionRefunded(webhookData: KirvanoWebhookEvent) {
         ctaUrl: portalUrl
       })
     } catch (emailErr) {
-      console.error('✉️ Erro ao enviar email de reembolso:', emailErr)
+      console.warn('[kirvano-webhook] refund email failed')
     }
   } catch (error) {
-    console.error('❌ Erro ao processar reembolso:', error)
+    console.error('[kirvano-webhook] refund event failed', error instanceof Error ? error.name : 'unknown')
     throw error
   }
 }
