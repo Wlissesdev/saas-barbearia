@@ -23,11 +23,7 @@ export function useWorkingHours() {
       setLoading(true)
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-      
-      const response = await fetch('/api/working-hours', {
+const response = await fetch('/api/working-hours', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -63,11 +59,7 @@ export function useWorkingHours() {
     try {
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-      const response = await fetch('/api/working-hours', {
+const response = await fetch('/api/working-hours', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
