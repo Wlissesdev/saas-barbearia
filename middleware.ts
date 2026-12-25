@@ -14,6 +14,32 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Cookie-authenticated mutations must originate from this exact origin.
+  // Requests authenticated with explicit Bearer tokens and provider webhooks
+  // do not rely on browser cookies and are checked by their route-level auth.
+  if (pathname.startsWith('/api/')) {
+    const unsafeMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase())
+    const cookieToken = request.cookies.get('auth_token')?.value
+    const bearerToken = request.headers.get('authorization')?.startsWith('Bearer ')
+    if (unsafeMethod && cookieToken && !bearerToken) {
+      const originHeader = request.headers.get('origin')
+      const refererHeader = request.headers.get('referer')
+      let requestOrigin: string | null = null
+      try {
+        if (originHeader) requestOrigin = new URL(originHeader).origin
+        else if (refererHeader) requestOrigin = new URL(refererHeader).origin
+      } catch {
+        requestOrigin = null
+      }
+      if (!requestOrigin || requestOrigin !== request.nextUrl.origin) {
+        return NextResponse.json(
+          { message: 'Origem não autorizada.' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        )
+      }
+    }
+  }
+
   // Para rotas do dashboard, verificar token e estado da assinatura
   if (pathname.startsWith('/dashboard')) {
     const token = request.cookies.get('auth_token')?.value
@@ -60,14 +86,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
+    '/api/:path*',
     '/((?!api|_next/static|_next/image|favicon.ico|public).*)',
   ],
 }
