@@ -2,14 +2,20 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { prisma } from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
-import { sendTrialWelcomeEmail, generateSecurePassword, sendEmail } from '@/lib/email'
+import { sendEmail } from '@/lib/email'
 import { welcomeTrialEmail } from '@/utils/emailTemplates'
+import { getJwtSecret } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    const { name, email, password, businessName, phone } = await request.json()
+    const body = await request.json()
+    const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : ''
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const password = typeof body?.password === 'string' ? body.password : ''
+    const businessName = typeof body?.businessName === 'string' ? body.businessName.trim().slice(0, 120) : undefined
+    const phone = typeof body?.phone === 'string' ? body.phone.trim().slice(0, 30) : undefined
 
-    if (!name || !email || !password) {
+    if (name.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 || !password || Buffer.byteLength(password, 'utf8') > 72) {
       return NextResponse.json(
         { message: 'Nome, email e senha são obrigatórios' },
         { status: 400 }
@@ -78,7 +84,7 @@ export async function POST(request: NextRequest) {
         subscriptionEnd: tenant.subscriptionEnd ? tenant.subscriptionEnd.toISOString() : null,
         subscriptionStatus: 'TRIAL'
       },
-      process.env.NEXTAUTH_SECRET || 'fallback-secret',
+      getJwtSecret(),
       { expiresIn: '7d' }
     )
 
@@ -96,24 +102,22 @@ export async function POST(request: NextRequest) {
       subscriptionStatus: 'TRIAL'
     }
 
-    // Enviar email de boas-vindas ao trial com credenciais (não bloqueia a resposta)
-    sendTrialWelcomeEmail(
-      tenant.name,
-      tenant.email,
-      password, // Senha original (não hasheada) para o email
-      trialEnd
-    ).catch(err => {
-      console.error('Erro ao enviar email de boas-vindas trial:', err)
-      // Não falha o registro se o email falhar
-    })
-
-    return NextResponse.json({
+    // A senha original nunca deve ser enviada por e-mail.
+    const response = NextResponse.json({
       user: userResponse,
       token,
       message: 'Conta criada com sucesso'
     })
+    response.cookies.set('auth_token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    })
+    return response
   } catch (error) {
-    console.error('Erro no registro:', error)
+    console.error('Erro no registro:', error instanceof Error ? error.name : 'unknown')
     return NextResponse.json(
       { message: 'Erro interno do servidor' },
       { status: 500 }

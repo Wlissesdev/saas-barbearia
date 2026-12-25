@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { prisma } from '@/lib/prisma'
+import { getJwtSecret } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     }
     let decoded: any
     try {
-      decoded = jwt.verify(token, process.env.NEXTAUTH_SECRET || 'fallback-secret')
+      decoded = jwt.verify(token, getJwtSecret())
     } catch {
       return NextResponse.json({ error: 'Token inválido' }, { status: 401 })
     }
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
       isActive: tenant.isActive,
       businessPlan: tenant.businessPlan,
       subscriptionEnd: tenant.subscriptionEnd ? tenant.subscriptionEnd.toISOString() : null
-    }, process.env.NEXTAUTH_SECRET || 'fallback-secret', { expiresIn: '7d' })
+    }, getJwtSecret(), { expiresIn: '7d' })
 
     const response = NextResponse.json({
       token: newToken,
@@ -36,7 +37,13 @@ export async function GET(request: NextRequest) {
       businessPlan: tenant.businessPlan,
       subscriptionEnd: tenant.subscriptionEnd
     })
-    response.cookies.set('auth_token', newToken, { path: '/', maxAge: 60 * 60 * 24 * 7 })
+    response.cookies.set('auth_token', newToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    })
     return response
   } catch (error) {
     console.error('[refresh-token] erro:', error)

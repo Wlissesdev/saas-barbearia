@@ -2,12 +2,15 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { prisma } from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
+import { getJwtSecret } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json()
+    const body = await request.json()
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const password = typeof body?.password === 'string' ? body.password : ''
 
-    if (!email || !password) {
+    if (!email || !password || email.length > 254 || Buffer.byteLength(password, 'utf8') > 72) {
       return NextResponse.json(
         { message: 'Email e senha são obrigatórios' },
         { status: 400 }
@@ -25,14 +28,7 @@ export async function POST(request: NextRequest) {
     if (tenant) {
       const isPasswordValid = await bcrypt.compare(password, tenant.password)
       if (!isPasswordValid) {
-        return NextResponse.json(
-          { 
-            message: 'Senha incorreta. Verifique suas credenciais.',
-            suggestion: 'Certifique-se de que digitou a senha corretamente.',
-            needsRegistration: false
-          },
-          { status: 401 }
-        )
+        return NextResponse.json({ message: 'E-mail ou senha inválidos.', needsRegistration: false }, { status: 401 })
       }
       authType = 'OWNER'
       const now = new Date()
@@ -74,26 +70,12 @@ export async function POST(request: NextRequest) {
       })
 
       if (!professional || !professional.password) {
-        return NextResponse.json(
-          { 
-            message: 'E-mail não encontrado. Você ainda não possui cadastro.',
-            suggestion: 'Peça ao responsável que crie um acesso para você.',
-            needsRegistration: true
-          },
-          { status: 401 }
-        )
+        return NextResponse.json({ message: 'E-mail ou senha inválidos.', needsRegistration: false }, { status: 401 })
       }
 
       const isPasswordValid = await bcrypt.compare(password, professional.password)
       if (!isPasswordValid) {
-        return NextResponse.json(
-          { 
-            message: 'Senha incorreta. Verifique suas credenciais.',
-            suggestion: 'Certifique-se de que digitou a senha corretamente.',
-            needsRegistration: false
-          },
-            { status: 401 }
-        )
+        return NextResponse.json({ message: 'E-mail ou senha inválidos.', needsRegistration: false }, { status: 401 })
       }
 
   authType = professional.role === 'OWNER' ? 'OWNER' : 'COLLABORATOR'
@@ -134,9 +116,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const token = jwt.sign(jwtPayload, process.env.NEXTAUTH_SECRET || 'fallback-secret', { expiresIn: '7d' })
+    const token = jwt.sign(jwtPayload, getJwtSecret(), { expiresIn: '7d' })
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       user: userResponse,
       token,
       subscriptionStatus,
@@ -146,8 +128,16 @@ export async function POST(request: NextRequest) {
           ? 'Login realizado. Assinatura expirada.'
           : 'Login realizado. Conta inativa.'
     })
+    response.cookies.set('auth_token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    })
+    return response
   } catch (error) {
-    console.error('Erro no login:', error)
+    console.error('Erro no login:', error instanceof Error ? error.name : 'unknown')
     return NextResponse.json(
       { message: 'Erro interno do servidor' },
       { status: 500 }

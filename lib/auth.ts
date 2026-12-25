@@ -28,7 +28,7 @@ export class AuthError extends Error {
 }
 
 // Resolve o segredo JWT garantindo que em produção não exista fallback inseguro
-function getJwtSecret(): string {
+export function getJwtSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
