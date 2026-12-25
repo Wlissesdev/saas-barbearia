@@ -120,7 +120,6 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       user: userResponse,
-      token,
       subscriptionStatus,
       message: subscriptionStatus === 'active'
         ? 'Login realizado com sucesso'
