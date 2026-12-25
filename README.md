@@ -5,7 +5,7 @@ TymerBook é uma plataforma completa para agendar, lembrar e gerenciar o dia a d
 ## ✨ Visão Geral
 
 - Agendamento online 24/7 com link próprio
-- Lembretes automáticos via WhatsApp (confirmação e lembrete) para reduzir faltas em até 90%
+- Lembretes via WhatsApp (quando a integração está configurada)
 - CRM de clientes com histórico, preferências e gastos
 - Controle financeiro por período, serviço e profissional
 - Agenda por profissional, com bloqueios e intervalos
@@ -15,7 +15,7 @@ TymerBook é uma plataforma completa para agendar, lembrar e gerenciar o dia a d
 ## 🧱 Arquitetura e Tecnologias
 
 - Frontend: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Radix UI, shadcn/ui, Lucide
-- Backend: Next.js Route Handlers (API), Node 18+/20+ suportado
+- Backend: Next.js Route Handlers (API), Node.js 20.9+
 - ORM: Prisma 6 + MySQL (produção); Prisma Studio para inspeção
 - Autenticação/Autorização:
 	- JWT centralizado em `lib/auth` (extração multi-fonte, erros tipados, requireTenantAccess)
@@ -123,7 +123,7 @@ O que o script faz:
 
 ## ⚙️ Configuração (.env)
 
-Configure variáveis conforme `./.env.example` e `./.env.local`. Principais:
+Configure variáveis locais em `.env.local` usando `.env.example` como modelo. Em produção, cadastre os valores privados no painel da Vercel. Nunca faça commit de segredos.
 
 - Banco de dados:
 	- `DATABASE_URL="mysql://usuario:senha@host:porta/banco"`
@@ -145,8 +145,8 @@ Configure variáveis conforme `./.env.example` e `./.env.local`. Principais:
 
 ## � Como Rodar (Dev)
 
-1) Instale dependências (npm ou pnpm)
-2) Configure `.env` com `DATABASE_URL` (MySQL) e demais variáveis
+1) Instale as dependências com npm
+2) Copie `.env.example` para `.env.local` e configure `DATABASE_URL`, `NEXTAUTH_URL` e um `NEXTAUTH_SECRET` aleatório de pelo menos 32 caracteres
 3) Migre o schema e gere o client do Prisma
 4) Suba o app em dev
 
@@ -157,15 +157,6 @@ npm install
 npm run db:migrate
 npm run db:generate
 npm run dev
-```
-
-Com pnpm:
-
-```bash
-pnpm install
-pnpm db:migrate
-pnpm db:generate
-pnpm dev
 ```
 
 Opcional: `npm run db:seed` para dados de exemplo.
@@ -205,8 +196,9 @@ A lógica de limites e recursos por plano está centralizada em `lib/subscriptio
 ## 📦 Deploy (resumo)
 
 - Suporte a Docker/Docker Compose (arquivos na raiz)
-- Variáveis de ambiente via `.env`
+- Variáveis privadas configuradas no painel de hospedagem
 - Build Next.js: `npm run build` e `npm start`
+- Verificação de tipos: `npm run typecheck`
 
 ## 📘 Documentação Complementar
 
@@ -218,3 +210,10 @@ A lógica de limites e recursos por plano está centralizada em `lib/subscriptio
 ---
 
 Feito para donos de barbearias e salões que querem operação simples, clientes fiéis e faturamento previsível.
+
+
+## Segurança e operação
+
+Consulte [SECURITY.md](./SECURITY.md) para o modelo de ameaças, controles implementados e tarefas operacionais que ainda exigem configuração no provedor.
+
+Um commit no GitHub não aplica migrações no MySQL, não configura secrets na Vercel e não reimplanta serviços externos automaticamente.
