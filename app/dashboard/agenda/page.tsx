@@ -374,11 +374,9 @@ export default function AgendaPage() {
         setCreditInfoLoading(true)
         const serviceIds = (selectedServices.length > 0 ? selectedServices : [newAppointment.serviceId]).join(',')
         const sp = new URLSearchParams({ clientId: newAppointment.endUserId, serviceIds })
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
         const res = await fetch(`/api/client-coverage-combo?${sp.toString()}`, {
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
           }
         })
         const data = await res.json()
@@ -608,9 +606,7 @@ export default function AgendaPage() {
     const t = setTimeout(async () => {
       try {
         setClientSearchLoading(true)
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
         const res = await fetch(`/api/clients?grouped=true&search=${encodeURIComponent(term)}`, {
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           signal: controller.signal
         })
         if (res.ok) {
@@ -633,10 +629,8 @@ export default function AgendaPage() {
     if (!clientSearchTerm.trim()) return
     try {
       setQuickCreatingClient(true)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       const res = await fetch('/api/clients/quick-create', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ name: clientSearchTerm, phone: '' })
       })
       if (res.ok) {
