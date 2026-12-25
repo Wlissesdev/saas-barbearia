@@ -10,7 +10,6 @@ export function useAgendaAvailability() {
   const initializeBusinessSlug = useCallback(async () => {
     try {
       // Buscar configuração do tenant atual
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         if (process.env.NODE_ENV === 'development') {
           console.warn('⚠️ Token não encontrado para inicializar business slug')
@@ -24,7 +23,6 @@ export function useAgendaAvailability() {
 
       const response = await fetch('/api/business', {
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       })
