@@ -25,7 +25,6 @@ export default function RegisterPage() {
     confirmPassword: "",
   })
   const [isLoading, setIsLoading] = useState(false)
-  const router = useRouter()
   const notification = useNotification()
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -60,13 +59,7 @@ export default function RegisterPage() {
       const data = await response.json()
 
       if (response.ok) {
-        // Usar os mesmos nomes que o AuthProvider usa
-        localStorage.setItem('auth_token', data.token)
-        localStorage.setItem('auth_user', JSON.stringify(data.user))
-        
-        // Salvar cookie para o middleware (mesmo padrão do AuthProvider)
-        document.cookie = `auth_token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}` // 7 dias
-        
+        // A rota do servidor já define o cookie HttpOnly; não gravar JWT no navegador.
         notification.success('Conta criada com sucesso!')
         // Pixel de Conversão: cadastro concluído
         try {
@@ -75,8 +68,8 @@ export default function RegisterPage() {
           }
         } catch {}
         
-        // Redirecionar para login para garantir fluxo correto
-        router.push('/login')
+        // Recarregar a aplicação para o AuthProvider restaurar a sessão pelo cookie HttpOnly.
+        window.location.assign('/login')
       } else {
         notification.error(data.message || 'Erro ao criar conta')
       }
