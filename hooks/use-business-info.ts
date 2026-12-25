@@ -22,10 +22,6 @@ export function useBusinessInfo() {
       setLoading(true)
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
       const response = await fetch('/api/business', {
         method: 'GET',
         headers: {
