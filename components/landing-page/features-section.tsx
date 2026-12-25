@@ -2,77 +2,89 @@
 
 import { motion } from "framer-motion";
 import { SectionLayout } from "@/components/ui/section-layout";
-import { cn } from "@/lib/utils";
-import { CalendarDays, Users2, Briefcase, CalendarCheck2, Lock, ShieldCheck } from "lucide-react";
-
-const container = {
-	hidden: { opacity: 0 },
-	show: {
-		opacity: 1,
-		transition: { staggerChildren: 0.12 },
-	},
-};
-
-const item = {
-	hidden: { opacity: 0, y: 18 },
-	show: { opacity: 1, y: 0 },
-};
+import {
+  CalendarDays,
+  Users2,
+  Briefcase,
+  BarChart3,
+  MessageCircle,
+  Clock3,
+} from "lucide-react";
 
 const FEATURES = [
-	{ icon: CalendarDays, title: "Sincronização de Agenda", desc: "Conecte e organize todas as suas agendas em um só lugar. Múltiplos barbeiros, serviços e horários." },
-	{ icon: Users2, title: "Gestão de Clientes", desc: "Tenha um histórico completo de cada cliente, serviços favoritos, datas de aniversário e anotações importantes." },
-	{ icon: Briefcase, title: "Serviços Personalizados", desc: "Crie e organize sua lista de serviços e adicione categorias para um agendamento rápido e intuitivo." },
-	{ icon: CalendarCheck2, title: "Relatórios detalhados", desc: "Veja o faturamento, os serviços mais vendidos e o desempenho de cada barbeiro." },
-	{ icon: ShieldCheck, title: "Seguro e Privado", desc: "Seus dados e os dados dos seus clientes estão protegidos com criptografia" },
-	{ icon: Lock, title: "Limites de Agendamento", desc: "Defina o tempo de cada serviço e o número de agendamentos por dia. Você no controle." },
+  {
+    icon: CalendarDays,
+    title: "Agenda por profissional",
+    description: "Organize os agendamentos da equipe e configure horários, intervalos e bloqueios.",
+  },
+  {
+    icon: Users2,
+    title: "Cadastro e histórico de clientes",
+    description: "Mantenha dados de contato, preferências e informações dos atendimentos em um só lugar.",
+  },
+  {
+    icon: Briefcase,
+    title: "Serviços e duração",
+    description: "Cadastre os serviços oferecidos e informe a duração de cada atendimento.",
+  },
+  {
+    icon: BarChart3,
+    title: "Informações financeiras",
+    description: "Acompanhe registros e visualize informações por período, serviço e profissional.",
+  },
+  {
+    icon: MessageCircle,
+    title: "Integração com WhatsApp",
+    description: "Quando configurada, a integração pode enviar mensagens de confirmação e lembretes.",
+  },
+  {
+    icon: Clock3,
+    title: "Regras de disponibilidade",
+    description: "Configure a disponibilidade da equipe e os intervalos considerados na geração de horários.",
+  },
 ];
 
-function FeatureCard({ icon: Icon, title, desc }: any) {
-	return (
-		<motion.article
-			variants={item}
-			className={cn(
-				"group relative rounded-2xl border bg-card p-6 shadow-sm transition-colors",
-				"border-border/60",
-				"before:absolute before:inset-0 before:rounded-2xl before:p-[1px] before:opacity-0 before:transition-opacity before:duration-300",
-				"before:[background:linear-gradient(120deg,theme(colors.primary)_0%,theme(colors.primary/60)_50%,rgba(255,255,255,0)_100%)]",
-				"hover:before:opacity-100"
-			)}
-		>
-			<div className="relative h-full rounded-[1rem] bg-card p-0.5">
-				<div className="rounded-xl p-0.5">
-					<div className="flex h-full flex-col">
-						<div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15">
-							<Icon className="h-6 w-6 text-primary" />
-						</div>
-						<h3 className="text-lg font-semibold">{title}</h3>
-						<p className="mt-2 text-sm text-muted-foreground">{desc}</p>
-					</div>
-				</div>
-			</div>
-		</motion.article>
-	);
-}
-
 export default function FeaturesSection() {
-	return (
-		<SectionLayout>
-			<div className="mx-auto mb-10 max-w-3xl text-center">
-				<h2 className="text-3xl md:text-4xl font-bold">Funcionalidades que transformam sua barbearia</h2>
-			</div>
+  return (
+    <SectionLayout>
+      <div className="mx-auto mb-10 max-w-3xl text-center">
+        <p className="text-sm font-medium text-primary">Recursos da plataforma</p>
+        <h2 className="mt-2 text-3xl font-bold md:text-4xl">Ferramentas para administrar sua barbearia</h2>
+        <p className="mt-3 text-muted-foreground">
+          Conheça os principais recursos disponíveis na TymerBook.
+        </p>
+      </div>
 
-			<motion.div
-				variants={container}
-				initial="hidden"
-				whileInView="show"
-				viewport={{ once: true, amount: 0.2 }}
-				className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-			>
-				{FEATURES.map((f, i) => (
-					<FeatureCard key={i} {...f} />
-				))}
-			</motion.div>
-		</SectionLayout>
-	);
+      <motion.div
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, amount: 0.2 }}
+        variants={{
+          hidden: { opacity: 0 },
+          show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+        }}
+        className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {FEATURES.map((feature) => {
+          const Icon = feature.icon;
+          return (
+            <motion.article
+              key={feature.title}
+              variants={{
+                hidden: { opacity: 0, y: 16 },
+                show: { opacity: 1, y: 0 },
+              }}
+              className="rounded-2xl border border-border/60 bg-card p-6 shadow-sm transition-colors hover:border-primary/50"
+            >
+              <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <Icon className="h-6 w-6" aria-hidden />
+              </div>
+              <h3 className="text-lg font-semibold">{feature.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{feature.description}</p>
+            </motion.article>
+          );
+        })}
+      </motion.div>
+    </SectionLayout>
+  );
 }
-
