@@ -23,9 +23,7 @@ export default function ClientDetailsPage() {
   const [purchases, setPurchases] = useState<PurchaseItem[]>([])
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
     fetch(`/api/clients/${params.id}/product-purchases`, {
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
     }).then(async (res) => {
       const json = await res.json()
       setPurchases(json?.purchases || [])
