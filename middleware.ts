@@ -21,7 +21,8 @@ export async function middleware(request: NextRequest) {
     const unsafeMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase())
     const cookieToken = request.cookies.get('auth_token')?.value
     const bearerToken = request.headers.get('authorization')?.startsWith('Bearer ')
-    if (unsafeMethod && cookieToken && !bearerToken) {
+    const authEntryPoint = pathname.startsWith('/api/auth/')
+    if (unsafeMethod && ((cookieToken && !bearerToken) || authEntryPoint)) {
       const originHeader = request.headers.get('origin')
       const refererHeader = request.headers.get('referer')
       let requestOrigin: string | null = null
