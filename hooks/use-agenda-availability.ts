@@ -10,13 +10,6 @@ export function useAgendaAvailability() {
   const initializeBusinessSlug = useCallback(async () => {
     try {
       // Buscar configuração do tenant atual
-      if (!token) {
-        if (process.env.NODE_ENV === 'development') {
-          console.warn('⚠️ Token não encontrado para inicializar business slug')
-        }
-        return
-      }
-
       if (process.env.NODE_ENV === 'development') {
         console.log('🔍 Buscando business slug via API...')
       }
