@@ -11,16 +11,21 @@ interface User {
   avatar?: string
   role: string
   tenantId: string
+  isActive?: boolean
+  businessPlan?: string
+  subscriptionEnd?: string | null
+  professionalId?: string
 }
 
 interface AuthContextType {
   user: User | null
+  // Retained as null for backwards compatibility; JWTs stay in HttpOnly cookies.
   token: string | null
-  login: (email: string, password: string) => Promise<{ 
-    success: boolean; 
-    error?: string; 
-    suggestion?: string; 
-    needsRegistration?: boolean 
+  login: (email: string, password: string) => Promise<{
+    success: boolean
+    error?: string
+    suggestion?: string
+    needsRegistration?: boolean
   }>
   logout: () => void
   isLoading: boolean
@@ -31,108 +36,101 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const router = useRouter()
 
-  // Verificar se há token salvo no localStorage ao carregar
   useEffect(() => {
-    const savedToken = localStorage.getItem('auth_token')
-    const savedUser = localStorage.getItem('auth_user')
+    let active = true
 
-    if (savedToken && savedUser) {
+    // Remove credentials written by older client versions. The server-side
+    // HttpOnly cookie is now the only persistent authentication credential.
+    localStorage.removeItem('auth_token')
+    localStorage.removeItem('auth_user')
+
+    const restoreSession = async () => {
       try {
-        const userData = JSON.parse(savedUser)
-        setToken(savedToken)
-        setUser(userData)
-        
-        // Se estamos na página de login e já temos dados válidos, redirecionar
-        if (window.location.pathname === '/login') {
-          router.push('/dashboard')
+        const response = await fetch('/api/auth/session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        })
+        if (!response.ok) {
+          if (active) setUser(null)
+          return
         }
-      } catch (error) {
-        if (process.env.NODE_ENV === 'development') {
-          console.error('Erro ao recuperar dados do usuário:', error)
+        const data = await response.json()
+        if (!data?.user?.id || !data?.user?.tenantId) {
+          if (active) setUser(null)
+          return
         }
-        localStorage.removeItem('auth_token')
-        localStorage.removeItem('auth_user')
+        if (active) {
+          setUser(data.user)
+          if (window.location.pathname === '/login') router.replace('/dashboard')
+        }
+      } catch {
+        if (active) setUser(null)
+      } finally {
+        if (active) setIsLoading(false)
       }
     }
-    setIsLoading(false)
-  }, [])
+
+    void restoreSession()
+    return () => { active = false }
+  }, [router])
 
   const login = async (email: string, password: string) => {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ email, password }),
       })
+      const data = await response.json().catch(() => ({}))
 
-      const data = await response.json()
-
-      if (response.ok) {
+      if (response.ok && data?.user?.id && data?.user?.tenantId) {
         setUser(data.user)
-        setToken(data.token)
-        
-        // Salvar no localStorage
-        localStorage.setItem('auth_token', data.token)
-        localStorage.setItem('auth_user', JSON.stringify(data.user))
-        
-        // O servidor define o cookie HttpOnly; não o recrie via JavaScript.
-        
         router.push('/dashboard')
         return { success: true }
-      } else {
-        // Capturar diferentes tipos de erro
-        if (process.env.NODE_ENV === 'development') {
-          console.log('Response status:', response.status)
-          console.log('Response data:', data)
-        }
-        
-        // Sempre verificar se é erro de usuário não encontrado primeiro
-        if (data.needsRegistration === true || 
-            data.message?.includes('não encontrado') || 
-            data.message?.includes('não possui cadastro') ||
-            data.message?.includes('E-mail não encontrado')) {
-          return { 
-            success: false, 
-            error: data.message || 'E-mail não encontrado',
-            suggestion: data.suggestion || 'Clique em "Cadastre-se" para criar sua conta.',
-            needsRegistration: true
-          }
-        }
-        
-        return { success: false, error: data.message || 'Credenciais inválidas' }
       }
-    } catch (error) {
-      if (process.env.NODE_ENV === 'development') {
-        console.error('Erro no login:', error)
+
+      if (data.needsRegistration === true ||
+          data.message?.includes('não encontrado') ||
+          data.message?.includes('não possui cadastro') ||
+          data.message?.includes('E-mail não encontrado')) {
+        return {
+          success: false,
+          error: data.message || 'E-mail não encontrado',
+          suggestion: data.suggestion || 'Clique em "Cadastre-se" para criar sua conta.',
+          needsRegistration: true,
+        }
       }
+
+      return { success: false, error: data.message || 'Credenciais inválidas' }
+    } catch {
       return { success: false, error: 'Erro de conexão' }
     }
   }
 
   const logout = () => {
     setUser(null)
-    setToken(null)
     localStorage.removeItem('auth_token')
     localStorage.removeItem('auth_user')
-    
-    // Remover o cookie HttpOnly no servidor.
-    void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined)
+    void fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => undefined)
     router.push('/login')
   }
 
   const value: AuthContextType = {
     user,
-    token,
+    token: null,
     login,
     logout,
     isLoading,
-    isAuthenticated: !!user && !!token,
+    isAuthenticated: !!user,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
