@@ -36,7 +36,7 @@ export default function PricingSection() {
 		() => [
 			{
 				key: "BASIC" as const,
-				name: "Basico",
+				name: "Básico",
 				highlight: false,
 				tagline: "Até 1 Profissional",
 				price: { monthly: "R$ 79,90", annual: "R$ 59,90" },
@@ -94,7 +94,7 @@ export default function PricingSection() {
 					<span>Planos</span>
 				</div>
 				<h2 className="text-3xl md:text-4xl font-bold">Escolha o plano perfeito para o seu negócio.</h2>
-				<p className="mt-3 text-muted-foreground">Escolha o plano ideal para o momento do seu negócio. Desde planos mensais a planos anuais.</p>
+				<p className="mt-3 text-muted-foreground">Compare os recursos e escolha o plano de acordo com o tamanho da sua equipe.</p>
 			</div>
 
 					{SHOW_CYCLE_SWITCH && (
