@@ -42,7 +42,7 @@ export function ProfessionalScheduleStatus({
 
   const checkSystemCapabilities = async () => {
     try {
-      if (!token || !professionalId) return
+      if (!professionalId) return
 
       // Verificar se profissional tem horários configurados
       const schedulesResponse = await fetch(`/api/professionals/${professionalId}/schedules`, {
