@@ -47,13 +47,8 @@ export function useWhatsAppMessages(): UseWhatsAppMessagesResult {
     setError(null)
 
     try {
-      // Obter token do localStorage
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-
-      const response = await fetch('/api/whatsapp/messages', {
+const response = await fetch('/api/whatsapp/messages', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
