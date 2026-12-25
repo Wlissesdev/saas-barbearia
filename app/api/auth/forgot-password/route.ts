@@ -18,7 +18,6 @@ export async function POST(request: NextRequest) {
     // Normalizar email
     const normalizedEmail = email.toLowerCase().trim()
 
-    console.log(`🔑 Solicitação de redefinição de senha para: ${normalizedEmail}`)
 
     // Buscar tenant pelo email
     const tenant = await prisma.tenant.findUnique({
@@ -33,19 +32,11 @@ export async function POST(request: NextRequest) {
 
     // Nova regra: informar explicitamente quando o email não existe ou está inativo
     if (!tenant) {
-      console.log(`⚠️ Email não encontrado: ${normalizedEmail}`)
-      return NextResponse.json(
-        { error: 'Email não encontrado. Verifique e tente novamente.' },
-        { status: 404 }
-      )
+      return NextResponse.json({ message: 'Se a conta estiver cadastrada, enviaremos instruções de redefinição.' })
     }
 
     if (!tenant.isActive) {
-      console.log(`⚠️ Conta inativa para: ${normalizedEmail}`)
-      return NextResponse.json(
-        { error: 'Conta inativa. Entre em contato com o suporte.' },
-        { status: 403 }
-      )
+      return NextResponse.json({ message: 'Se a conta estiver cadastrada, enviaremos instruções de redefinição.' })
     }
 
     // Gerar token seguro
@@ -53,7 +44,6 @@ export async function POST(request: NextRequest) {
     const resetExpires = new Date()
     resetExpires.setHours(resetExpires.getHours() + 1) // 1 hora de validade
 
-    console.log(`🎫 Token gerado para ${normalizedEmail}: ${resetToken.substring(0, 8)}...`)
 
     // Salvar token no banco de dados
     await prisma.$executeRaw`
@@ -89,10 +79,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log(`✅ Email de redefinição enviado para: ${normalizedEmail}`)
-
     return NextResponse.json({
-      message: 'Email de redefinição enviado com sucesso.'
+      message: 'Se a conta estiver cadastrada, enviaremos instruções de redefinição.'
     })
 
   } catch (error) {

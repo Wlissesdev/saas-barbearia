@@ -81,8 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem('auth_token', data.token)
         localStorage.setItem('auth_user', JSON.stringify(data.user))
         
-        // Salvar cookie para o middleware
-        document.cookie = `auth_token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}` // 7 dias
+        // O servidor define o cookie HttpOnly; não o recrie via JavaScript.
         
         router.push('/dashboard')
         return { success: true }
@@ -122,9 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('auth_token')
     localStorage.removeItem('auth_user')
     
-    // Remover cookie
-    document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;'
-    
+    // Remover o cookie HttpOnly no servidor.
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined)
     router.push('/login')
   }
 

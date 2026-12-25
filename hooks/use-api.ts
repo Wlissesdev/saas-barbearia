@@ -35,7 +35,8 @@ export function useApi<T>() {
           ...(token && { Authorization: `Bearer ${token}` }),
           ...options.headers
         },
-        signal: controllerRef.current.signal
+        signal: controllerRef.current.signal,
+        credentials: 'same-origin'
       })
 
       const data = await response.json()

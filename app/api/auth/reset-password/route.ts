@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log(`🔑 Tentativa de redefinição com token: ${token.substring(0, 8)}...`)
 
     // Buscar tenant pelo token válido
     const tenant = await prisma.$queryRaw<Array<{
@@ -62,7 +61,6 @@ export async function POST(request: NextRequest) {
     `
 
     if (!tenant || tenant.length === 0) {
-      console.log(`❌ Token inválido ou expirado: ${token.substring(0, 8)}...`)
       return NextResponse.json(
         { error: 'Token inválido ou expirado. Solicite uma nova redefinição de senha.' },
         { status: 400 }
@@ -70,7 +68,6 @@ export async function POST(request: NextRequest) {
     }
 
     const tenantData = tenant[0]
-    console.log(`✅ Token válido para usuário: ${tenantData.email}`)
 
     // Gerar hash da nova senha
     const hashedPassword = await bcrypt.hash(newPassword, 12)
@@ -86,7 +83,6 @@ export async function POST(request: NextRequest) {
       WHERE id = ${tenantData.id}
     `
 
-    console.log(`✅ Senha redefinida com sucesso para: ${tenantData.email}`)
 
     return NextResponse.json({
       message: 'Senha redefinida com sucesso! Você já pode fazer login com a nova senha.'
