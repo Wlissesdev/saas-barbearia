@@ -80,7 +80,7 @@ export default function InventoryPage() {
     fetchProducts()
     fetchSummary()
     fetchRanking()
-  }, []
+  }, [])
 
   function resetForm(p?: Product) {
     if (p) {
