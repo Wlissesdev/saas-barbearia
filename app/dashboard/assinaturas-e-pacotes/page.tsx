@@ -121,7 +121,11 @@ export default function MembershipsPage() {
         const qs = new URLSearchParams()
         if (from) qs.set('from', from)
         if (to) qs.set('to', to)
-        const res = await fetch(`/api/memberships/stats${qs.toString() ? `?${qs.toString()}` : ''}`,
+        const res = await fetch(`/api/memberships/stats${qs.toString() ? `?${qs.toString()}` : ''}`, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+        })
         const data = await res.json()
         if (res.ok) setStats(data)
       } catch (e) {
