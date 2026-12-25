@@ -12,12 +12,13 @@ import { useAppointments } from "@/hooks/use-api"
 import { useBusinessData } from "@/hooks/use-business-data"
 import { Sparkline } from "@/components/ui/sparkline"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/hooks/use-auth"
 import Image from "next/image"
 import { PaymentMethodModal } from "@/components/ui/payment-method-modal"
 import { ProductSaleModal } from "@/components/ui/product-sale-modal"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 
-function CollaboratorProductsWidget() {
+function CollaboratorProductsWidget({ professionalId }: { professionalId?: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [commission, setCommission] = useState(0)
@@ -28,12 +29,10 @@ function CollaboratorProductsWidget() {
       try {
         setLoading(true)
         setError(null)
-        const u = typeof window !== 'undefined' ? localStorage.getItem('user') : null
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-        const profId = u ? (JSON.parse(u)?.professionalId) : null
-        if (!profId) { setLoading(false); return }
-        const res = await fetch(`/api/reports?type=profitability&professionalId=${encodeURIComponent(profId)}`, {
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+        if (!professionalId) { setLoading(false); return }
+        const res = await fetch(`/api/reports?type=profitability&professionalId=${encodeURIComponent(professionalId)}`, {
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' }
         })
         const json = await res.json()
         if (!res.ok) throw new Error(json?.message || 'Erro ao carregar')
@@ -50,7 +49,7 @@ function CollaboratorProductsWidget() {
       }
     }
     load()
-  }, [])
+  }, [professionalId])
 
   if (loading) return <div className="text-[#71717a] text-sm">Carregando…</div>
   if (error) return <div className="text-red-400 text-sm">{error}</div>
@@ -93,6 +92,7 @@ export default function DashboardPage() {
   const { updateAppointment } = useAppointments()
   const { businessData } = useBusinessData()
   const { toast } = useToast()
+  const { user: authUser, isLoading: authLoading } = useAuth()
   const router = useRouter()
 
   // Componente para foto do profissional com fallback
@@ -123,12 +123,10 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    const userData = localStorage.getItem("user")
-    if (userData) {
-      setUser(JSON.parse(userData))
-    }
+    if (authLoading) return
+    setUser(authUser)
     fetchDashboardData('today')
-  }, [fetchDashboardData])
+  }, [authUser, authLoading, fetchDashboardData])
 
   // Funções para navegação das ações rápidas
   const handleNewClient = () => {
@@ -822,7 +820,7 @@ export default function DashboardPage() {
                 <CardDescription className="text-muted-foreground text-xs lg:text-sm">Comissões geradas por vendas de produtos</CardDescription>
               </CardHeader>
               <CardContent>
-                <CollaboratorProductsWidget />
+                <CollaboratorProductsWidget professionalId={user?.professionalId} />
               </CardContent>
             </Card>
           )}
