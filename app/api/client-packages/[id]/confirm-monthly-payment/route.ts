@@ -63,13 +63,19 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       ? nextMonthPreferredDay(cycleStart, preferredDay)
       : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
 
-    if ((cp as any).paymentStatus === 'PAID') {
-      return NextResponse.json({ message: 'Este ciclo já foi confirmado' }, { status: 409 })
-    }
     const baseAmount = Number(((cp as any).package?.totalPrice) ?? 0)
     const amount = amountOverride != null ? Number(amountOverride) : baseAmount
     if (!Number.isFinite(baseAmount) || baseAmount < 0 || !Number.isFinite(amount) || amount < 0 || amount > baseAmount) {
       return NextResponse.json({ message: 'Valor de pagamento inválido' }, { status: 400 })
+    }
+
+    const cycleReference = `clientPackage:${cp.id}:cycle:${cycleStart.toISOString().slice(0, 7)}`
+    const existingPayment = await prisma.financialRecord.findFirst({
+      where: { tenantId: user.tenantId, reference: cycleReference, type: 'INCOME' },
+      select: { id: true }
+    })
+    if (existingPayment) {
+      return NextResponse.json({ message: 'Este ciclo já possui confirmação de pagamento' }, { status: 409 })
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -96,7 +102,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           description: `Mensalidade do pacote: ${(cp as any).package?.name || ''} para ${client.name}`,
           category: 'Pacotes - Mensalidade',
           recordSource: 'PACKAGE_MONTHLY_PAYMENT',
-          reference: `clientPackage:${cp.id}:cycle:${cycleStart.toISOString().slice(0,7)}`,
+          reference: cycleReference,
           paymentMethod: paymentMethod ?? null,
           date: parsedPaymentDate,
           endUserId: client.id
