@@ -37,12 +37,10 @@ export function useServices(): UseServicesReturn {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       
       const response = await fetch('/api/services?active=true', {
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
         credentials: 'include',
         signal
@@ -74,13 +72,11 @@ export function useServices(): UseServicesReturn {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       
   const response = await fetch('/api/services', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
   body: JSON.stringify(serviceData),
     credentials: 'include'
@@ -107,13 +103,11 @@ export function useServices(): UseServicesReturn {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       
       const response = await fetch('/api/services', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
         body: JSON.stringify(serviceData),
         credentials: 'include'
@@ -142,13 +136,11 @@ export function useServices(): UseServicesReturn {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       
       const response = await fetch('/api/services', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
         body: JSON.stringify({ 
           id: serviceId, 
@@ -179,13 +171,11 @@ export function useServices(): UseServicesReturn {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       
       const response = await fetch(`/api/services?id=${id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
         credentials: 'include'
       })
@@ -213,12 +203,10 @@ export function useServices(): UseServicesReturn {
 
   const reorderServices = async (serviceIds: string[]): Promise<boolean> => {
     try {
-      const token = localStorage.getItem('auth_token')
       const res = await fetch('/api/services/reorder', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` })
         },
         body: JSON.stringify({ serviceIds }),
         credentials: 'include'
