@@ -72,7 +72,7 @@ export async function POST(
     console.log("=== ROTA POST CONNECT INICIADA ===")
     
     // 1. Autenticação: Verificar se o usuário tem permissão
-  const user = authenticate(request, params.tenantId)
+  authenticate(request, params.tenantId)
     
   // A verificação de tenant já é realizada em authenticate()
 
@@ -110,8 +110,8 @@ export async function POST(
       )
     }
 
-    // 4. Geração do Nome da Instância
-    const instanceName = generateInstanceName(tenant.businessName, tenantId)
+    // 4. Reutilizar a instância vinculada ao tenant, mesmo se o nome da barbearia mudar.
+    const instanceName = tenant.whatsapp_instance_name || generateInstanceName(tenant.businessName, tenantId)
     console.log(`🏷️ Nome da instância: "${instanceName}"`)
 
     // 5. NOVA LÓGICA DE 3 CENÁRIOS: Verificar status da instância existente
@@ -122,6 +122,10 @@ export async function POST(
       const statusCheck = await checkInstanceStatus(evolutionURL, evolutionKey, instanceName)
       
       if (statusCheck.exists) {
+        await prisma.tenant.update({
+          where: { id: tenantId },
+          data: { whatsapp_instance_name: instanceName },
+        })
         console.log(`📋 Instância encontrada - Estado: ${statusCheck.state}`)
         
         // CENÁRIO C: Instância existe e está conectada
@@ -228,6 +232,10 @@ export async function POST(
     }
     // 6. Processar resposta da Evolution API
     const evolutionResponse = await response.json()
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { whatsapp_instance_name: instanceName },
+    })
     console.log('✅ Instância criada com sucesso:', evolutionResponse)
 
     // 7. Extrair QR Code da resposta

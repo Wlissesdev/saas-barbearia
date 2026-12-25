@@ -52,8 +52,8 @@ export async function DELETE(
       )
     }
     
-    // Gerar nome da instância baseado no businessName
-    const instanceName = generateInstanceName(tenant.businessName, tenantId)
+    // Priorizar o nome já vinculado no banco; o nome comercial pode ter mudado.
+    const instanceName = tenant.whatsapp_instance_name || generateInstanceName(tenant.businessName, tenantId)
     
     console.log(`🏢 [DISCONNECT] Desconectando instância: "${instanceName}"`)
     console.log(`🏢 [DISCONNECT] Baseado em: "${tenant.businessName}" + "${tenantId}"`)
@@ -84,38 +84,41 @@ export async function DELETE(
       signal: AbortSignal.timeout(15000)
     })
 
-    let deletionSuccessful = false
-    
-    if (response.ok) {
-      const data = await response.json()
-      console.log('✅ [API] Instância deletada na Evolution API:', data)
-      deletionSuccessful = true
-    } else {
-      // Mesmo se houver erro na API, vamos limpar o banco
-      console.warn(`⚠️  [API] Erro ao deletar instância (${response.status}), mas continuando com limpeza do banco`)
-      deletionSuccessful = true // Forçar limpeza do banco
+    if (!response.ok && response.status !== 404) {
+      const errorText = await response.text().catch(() => 'Erro desconhecido')
+      console.error(`❌ [API] Evolution API não confirmou a exclusão (${response.status}): ${errorText}`)
+      return NextResponse.json(
+        {
+          error: 'Não foi possível confirmar a desconexão do WhatsApp. O vínculo foi mantido para permitir nova tentativa.',
+          details: process.env.NODE_ENV === 'development' ? `HTTP ${response.status}` : undefined,
+        },
+        { status: 502 }
+      )
     }
 
-    // Limpar o instanceName do banco
-    if (deletionSuccessful) {
-      try {
-        await prisma.tenant.update({
-          where: { id: tenantId },
-          data: { 
-            whatsapp_instance_name: null 
-          }
-        })
-        console.log(`✅ [API] Banco limpo - Tenant ${tenantId} desvinculado da instância WhatsApp`)
-      } catch (dbError) {
-        console.error('❌ [API] Erro ao limpar banco:', dbError)
-        return NextResponse.json(
-          { 
-            error: 'Instância deletada na Evolution API, mas erro ao limpar banco de dados',
-            details: process.env.NODE_ENV === 'development' ? dbError : undefined
-          },
-          { status: 500 }
-        )
-      }
+    if (response.ok) {
+      const data = await response.json().catch(() => null)
+      console.log('✅ [API] Instância deletada na Evolution API:', data)
+    } else {
+      console.log('ℹ️ [API] Instância já não existia na Evolution API (404).')
+    }
+
+    // Limpar o vínculo somente após exclusão confirmada ou instância inexistente.
+    try {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { whatsapp_instance_name: null },
+      })
+      console.log(`✅ [API] Tenant ${tenantId} desvinculado da instância WhatsApp`)
+    } catch (dbError) {
+      console.error('❌ [API] Erro ao limpar banco:', dbError)
+      return NextResponse.json(
+        {
+          error: 'A instância foi removida da Evolution API, mas não foi possível atualizar o banco de dados.',
+          details: process.env.NODE_ENV === 'development' ? dbError : undefined,
+        },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({

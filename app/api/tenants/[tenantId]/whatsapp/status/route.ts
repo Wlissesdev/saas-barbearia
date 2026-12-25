@@ -59,10 +59,9 @@ export async function GET(
       )
     }
     
-    // Obter instanceName do query param ou gerar baseado no businessName
-    const url = new URL(request.url)
-    const queryInstanceName = url.searchParams.get('instanceName')
-    const instanceName = queryInstanceName || generateInstanceName(tenant.businessName, tenantId)
+    // Usar apenas a instância vinculada ao tenant no banco.
+    // Não aceitar instanceName pela URL para impedir consulta de instâncias de outros clientes.
+    const instanceName = tenant.whatsapp_instance_name || generateInstanceName(tenant.businessName, tenantId)
     
     console.log(`🏢 [STATUS] Verificando instância: "${instanceName}"`)
     console.log(`🏢 [STATUS] Baseado em: "${tenant.businessName}" + "${tenantId}"`)
@@ -169,9 +168,13 @@ export async function GET(
     if (error?.name === 'TimeoutError' || error?.message?.includes('timeout') || error?.message?.includes('fetch')) {
       let fallbackInstanceName = `tenant_${params.tenantId}`
       try {
-        const fallbackTenant = await prisma.tenant.findFirst({ where: { id: params.tenantId }, select: { businessName: true } })
+        const fallbackTenant = await prisma.tenant.findFirst({
+          where: { id: params.tenantId },
+          select: { businessName: true, whatsapp_instance_name: true },
+        })
         if (fallbackTenant) {
-          fallbackInstanceName = generateInstanceName(fallbackTenant.businessName, params.tenantId)
+          fallbackInstanceName = fallbackTenant.whatsapp_instance_name
+            || generateInstanceName(fallbackTenant.businessName, params.tenantId)
         }
       } catch {}
       return NextResponse.json({
