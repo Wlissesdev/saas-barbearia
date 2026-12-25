@@ -26,7 +26,19 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const id = params?.id
     if (!id) return NextResponse.json({ message: 'ID do pacote é obrigatório' }, { status: 400 })
 
-    const { paymentMethod, paymentDate, amountOverride, cycleStartDate } = await request.json().catch(() => ({}))
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ message: 'Dados de pagamento inválidos' }, { status: 400 })
+    }
+    const { paymentMethod, paymentDate, amountOverride, cycleStartDate } = body
+    const allowedPaymentMethods = ['CASH', 'CARD', 'PIX', 'PREPAID', 'TRANSFER', 'DEBIT', 'CREDIT']
+    if (paymentMethod != null && !allowedPaymentMethods.includes(paymentMethod)) {
+      return NextResponse.json({ message: 'Método de pagamento inválido' }, { status: 400 })
+    }
+    const parsedPaymentDate = paymentDate == null ? new Date() : new Date(paymentDate)
+    if (!Number.isFinite(parsedPaymentDate.getTime()) || parsedPaymentDate.getTime() > Date.now() + 5 * 60 * 1000) {
+      return NextResponse.json({ message: 'Data de pagamento inválida' }, { status: 400 })
+    }
 
     const cp = await prisma.clientPackage.findUnique({ where: { id }, include: { client: true, package: true } })
     if (!cp) return NextResponse.json({ message: 'Pacote não encontrado' }, { status: 404 })
@@ -48,7 +60,14 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       : new Date(cycleStart.getTime() + creditCycleInDays * 24 * 60 * 60 * 1000)
 
     // Definir valor a receber
-    const amount = amountOverride != null ? Number(amountOverride) : Number(((cp as any).package?.totalPrice) ?? 0)
+    if ((cp as any).paymentStatus === 'PAID') {
+      return NextResponse.json({ message: 'Este ciclo já foi confirmado' }, { status: 409 })
+    }
+    const baseAmount = Number(((cp as any).package?.totalPrice) ?? 0)
+    const amount = amountOverride != null ? Number(amountOverride) : baseAmount
+    if (!Number.isFinite(baseAmount) || baseAmount < 0 || !Number.isFinite(amount) || amount < 0 || amount > baseAmount) {
+      return NextResponse.json({ message: 'Valor de pagamento inválido' }, { status: 400 })
+    }
     const pkgName = (cp as any).package?.name || 'Pacote'
 
     // Detectar se é a primeira confirmação (venda) ou uma renovação
@@ -86,7 +105,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           recordSource,
           reference,
           paymentMethod: paymentMethod ?? null,
-          date: paymentDate ? new Date(paymentDate) : undefined,
+          date: parsedPaymentDate,
           endUserId: client.id
         } as any
       })
