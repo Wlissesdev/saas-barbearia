@@ -191,8 +191,6 @@ export default function ClientesPage() {
 
         const url = new URL('/api/client-packages/summary', window.location.origin)
         url.searchParams.set('clientIds', key)
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-        const res = await fetch(url.toString(), { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include', signal: controller.signal })
         if (!res.ok) { setClientPackagesSummary({}); return }
         const data = await res.json()
         const summary = data.summary || {}
@@ -322,8 +320,6 @@ export default function ClientesPage() {
 
   const fetchAvailablePlans = async () => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      const res = await fetch('/api/subscription-plans', { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.message || 'Erro ao carregar planos')
       setAvailablePlans((data.plans || []).map((p: any) => ({ id: p.id, name: p.name })))
@@ -340,8 +336,6 @@ export default function ClientesPage() {
       url.searchParams.set('clientId', selectedClient.id)
       url.searchParams.set('page', String(page))
       url.searchParams.set('pageSize', '5')
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      const res = await fetch(url.toString(), { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       if (!res.ok) { return }
       const data = await res.json()
       const items = (data.items || []).map((it: any) => ({
@@ -376,8 +370,6 @@ export default function ClientesPage() {
       url.searchParams.set('clientId', clientId)
       url.searchParams.set('page', String(page))
       url.searchParams.set('pageSize', '5')
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      const res = await fetch(url.toString(), { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       if (!res.ok) { return }
       const data = await res.json()
       const items = (data.items || []).map((it: any) => ({
@@ -408,10 +400,8 @@ export default function ClientesPage() {
   const reloadSelectedClientSubscriptions = async () => {
     if (!selectedClient) return
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       const url = new URL('/api/client-subscriptions', window.location.origin)
       url.searchParams.set('clientId', selectedClient.id)
-      const res = await fetch(url.toString(), { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.message || 'Erro ao carregar assinaturas do cliente')
       const items = (data.items || []).map((r: any) => ({
@@ -432,10 +422,8 @@ export default function ClientesPage() {
   // Versão por clientId para evitar depender do estado selectedClient em aberturas imediatas
   const reloadClientSubscriptionsById = async (clientId: string) => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       const url = new URL('/api/client-subscriptions', window.location.origin)
       url.searchParams.set('clientId', clientId)
-      const res = await fetch(url.toString(), { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'include' })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.message || 'Erro ao carregar assinaturas do cliente')
       const items = (data.items || []).map((r: any) => ({
@@ -463,13 +451,11 @@ export default function ClientesPage() {
     if (!subscriptionId) { setCancelSubDialog({ open: false, subscriptionId: '', refund: '' }); return }
     try {
       setProcessingSubAction(subscriptionId)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { id: string; action: 'cancel'; refundAmount?: number } = { id: subscriptionId, action: 'cancel' }
       const parsed = refund ? Number(String(refund).replace(',', '.')) : undefined
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, refundAmount: parsed }
       const res = await fetch('/api/client-subscriptions', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -500,7 +486,6 @@ export default function ClientesPage() {
     const priceStr = window.prompt('Preço (opcional). Deixe em branco para usar o preço do plano:', '')
     try {
       setProcessingSubAction(subscription.id)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; planId: string; startDate: string; preferredRenewalDay?: number; overridePrice?: number } = { clientId: selectedClient.id, planId, startDate: new Date().toISOString() }
       const current = (clientSubscriptionsMap[selectedClient.id] || []).find((s) => s.id === subscription.id)
       if (current?.preferredRenewalDay != null) body = { ...body, preferredRenewalDay: current.preferredRenewalDay }
@@ -508,7 +493,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-subscriptions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -537,7 +521,6 @@ export default function ClientesPage() {
     }
     try {
       setProcessingAction(pkg.id)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; packageId: string; preferredRenewalDay?: number; overridePrice?: number } = { clientId: selectedClient.id, packageId }
       const current = (clientPackagesList || []).find((p) => p.id === pkg.id)
       if (current?.preferredRenewalDay != null) body = { ...body, preferredRenewalDay: current.preferredRenewalDay }
@@ -545,7 +528,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-packages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -568,13 +550,11 @@ export default function ClientesPage() {
     if (!clientPackageId) { setDeactivatePackageDialog({ open: false, clientPackageId: '', refund: '' }); return }
     try {
       setProcessingAction(clientPackageId)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { id: string; action: 'deactivate'; refundAmount?: number } = { id: clientPackageId, action: 'deactivate' }
       const parsed = refund ? Number(String(refund).replace(',', '.')) : undefined
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, refundAmount: parsed }
       const res = await fetch('/api/client-packages', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -602,7 +582,6 @@ export default function ClientesPage() {
         if (!planId) throw new Error('Plano não encontrado para renovar')
       }
       setProcessingSubAction(subscriptionId)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; planId: string; startDate: string; preferredRenewalDay?: number; overridePrice?: number } = { clientId: selectedClient.id, planId, startDate: new Date().toISOString() }
       const current = (clientSubscriptionsMap[selectedClient.id] || []).find((s) => s.id === subscriptionId)
       if (current?.preferredRenewalDay != null) body = { ...body, preferredRenewalDay: current.preferredRenewalDay }
@@ -610,7 +589,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-subscriptions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -638,7 +616,6 @@ export default function ClientesPage() {
         if (!packageId) throw new Error('Pacote não encontrado para renovar')
       }
       setProcessingAction(clientPackageId)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; packageId: string; preferredRenewalDay?: number; overridePrice?: number } = { clientId: selectedClient.id, packageId }
       const current = (clientPackagesList || []).find((p) => p.id === clientPackageId)
       if (current?.preferredRenewalDay != null) body = { ...body, preferredRenewalDay: current.preferredRenewalDay }
@@ -646,7 +623,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-packages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -666,7 +642,6 @@ export default function ClientesPage() {
     try {
       if (selling) return
       setSelling(true)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; packageId: string; preferredRenewalDay?: number; overridePrice?: number } = {
         clientId: selectedClient.id,
         packageId: selectedPackageId,
@@ -676,7 +651,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-packages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
         body: JSON.stringify(body)
       })
@@ -693,7 +667,6 @@ export default function ClientesPage() {
     if (!selectedClient || !selectedPlanId) return
     try {
       setSelling(true)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
       let body: { clientId: string; planId: string; preferredRenewalDay?: number; overridePrice?: number } = {
         clientId: selectedClient.id,
         planId: selectedPlanId,
@@ -703,7 +676,6 @@ export default function ClientesPage() {
       if (parsed && Number.isFinite(parsed) && parsed > 0) body = { ...body, overridePrice: parsed }
       const res = await fetch('/api/client-subscriptions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body)
       })
       const data = await res.json()
@@ -775,12 +747,10 @@ export default function ClientesPage() {
   // Carregar assinaturas de todos os clientes (simplificado). Poderia ser otimizado com endpoint batch.
   useEffect(() => {
     if (!clients || clients.length === 0) return
-    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
     const controller = new AbortController()
     const fetchSubs = async () => {
       const entries = await Promise.all(clients.map(async (c: Client) => {
         try {
-          const res = await fetch(`/api/client-subscriptions?clientId=${c.id}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: controller.signal })
           if (!res.ok) return [c.id, []] as const
           const data = await res.json()
             // Removido campo status legado das assinaturas; usar apenas paymentStatus e janela de datas
@@ -1952,13 +1922,11 @@ export default function ClientesPage() {
             <Button onClick={async () => {
               try {
                 if (!renewModal.paymentMethod) return
-                const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
                 if (renewModal.kind === 'SUBSCRIPTION') {
                   let body: { subscriptionId: string; paymentMethod: string; paymentDate?: string; overridePrice?: number } = { subscriptionId: renewModal.id, paymentMethod: renewModal.paymentMethod }
                   if (renewModal.paymentDate) body = { ...body, paymentDate: renewModal.paymentDate }
                   if (renewModal.overridePrice) body = { ...body, overridePrice: Number(renewModal.overridePrice) }
                   const res = await fetch('/api/client-subscriptions/renew', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
                   })
                   if (!res.ok) throw new Error('Falha na renovação')
                   await reloadSelectedClientSubscriptions()
@@ -1967,7 +1935,6 @@ export default function ClientesPage() {
                   if (renewModal.paymentDate) body = { ...body, paymentDate: renewModal.paymentDate }
                   if (renewModal.overridePrice) body = { ...body, overridePrice: Number(renewModal.overridePrice) }
                   const res = await fetch('/api/client-packages/renew', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
                   })
                   if (!res.ok) throw new Error('Falha na renovação')
                   await loadClientPackagesPage(1)
@@ -2019,14 +1986,12 @@ export default function ClientesPage() {
             <Button onClick={async () => {
               try {
                 if (!confirmPaymentModal.paymentMethod || !confirmPaymentModal.id) return
-                const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
                 const overrideParsed = confirmPaymentModal.overridePrice ? Number(String(confirmPaymentModal.overridePrice).replace(',', '.')) : undefined
                 if (confirmPaymentModal.kind === 'SUBSCRIPTION') {
                   let body: { paymentMethod: string; paymentDate?: string; amountOverride?: number } = { paymentMethod: confirmPaymentModal.paymentMethod }
                   if (confirmPaymentModal.paymentDate) body.paymentDate = confirmPaymentModal.paymentDate
                   if (overrideParsed && Number.isFinite(overrideParsed) && overrideParsed > 0) body.amountOverride = overrideParsed
                   const res = await fetch(`/api/client-subscriptions/${encodeURIComponent(confirmPaymentModal.id)}/confirm-payment`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
                   })
                   if (!res.ok) throw new Error('Falha ao confirmar pagamento da assinatura')
                   await reloadSelectedClientSubscriptions()
@@ -2037,12 +2002,10 @@ export default function ClientesPage() {
                   if (confirmPaymentModal.mode === 'MONTHLY') {
                     if (confirmPaymentModal.cycleStartDate) body.startDate = confirmPaymentModal.cycleStartDate
                     const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmPaymentModal.id)}/confirm-monthly-payment`, {
-                      method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
                     })
                     if (!res.ok) throw new Error('Falha ao confirmar pagamento mensal do pacote')
                   } else {
                     const res = await fetch(`/api/client-packages/${encodeURIComponent(confirmPaymentModal.id)}/confirm-payment`, {
-                      method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body)
                     })
                     if (!res.ok) throw new Error('Falha ao confirmar pagamento do pacote')
                   }
