@@ -22,7 +22,6 @@ export function useBusinessInfo() {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -30,7 +29,6 @@ export function useBusinessInfo() {
       const response = await fetch('/api/business', {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       })
