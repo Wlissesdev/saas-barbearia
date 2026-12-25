@@ -117,13 +117,13 @@ function ChangePasswordSection() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const { toast } = useToast()
-  const { token, isAuthenticated } = useAuth() // ✅ CORRIGIDO: Usar hook useAuth
+  const { isAuthenticated } = useAuth()
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     
     // ✅ CORRIGIDO: Verificar se está autenticado usando o hook
-    if (!isAuthenticated || !token) {
+    if (!isAuthenticated) {
       toast({
         title: "Erro",
         description: "Você precisa estar logado para alterar a senha",
@@ -177,7 +177,6 @@ function ChangePasswordSection() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` // ✅ Token do hook useAuth
         },
         body: JSON.stringify({
           currentPassword,
@@ -322,7 +321,7 @@ function ChangePasswordSection() {
 
 export default function ConfiguracoesPage() {
   const { toast } = useToast()
-  const { token, isAuthenticated } = useAuth()
+  const { isAuthenticated } = useAuth()
   const [copied, setCopied] = useState(false)
   // Estado para manual do usuário
   const [isManualOpen, setIsManualOpen] = useState(false)
@@ -2361,7 +2360,7 @@ export default function ConfiguracoesPage() {
                         }
                         const res = await fetch(`/api/professionals/${accessProfessional.id}/access`, {
                           method: 'PUT',
-                          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ email: accessEmail.trim() || null, password: accessPassword || undefined, role: accessRole })
                         })
                         const data = await res.json()
