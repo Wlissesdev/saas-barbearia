@@ -22,7 +22,12 @@ export async function middleware(request: NextRequest) {
     }
 
     try {
-  const secret = new TextEncoder().encode(process.env.NEXTAUTH_SECRET || 'fallback-secret')
+  const secretValue = process.env.NEXTAUTH_SECRET
+  if (!secretValue) {
+    console.error('[middleware] NEXTAUTH_SECRET não configurado no ambiente.')
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+  const secret = new TextEncoder().encode(secretValue)
   const { payload } = await jwtVerify(token, secret)
   const isActive = (payload as any).isActive
   const subscriptionEndIso = (payload as any).subscriptionEnd as string | undefined
