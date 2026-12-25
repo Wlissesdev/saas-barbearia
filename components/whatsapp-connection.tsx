@@ -40,11 +40,8 @@ export function WhatsAppConnection({ onConnected, onDisconnected }: WhatsAppConn
       throw new Error('Usuário não autenticado')
     }
 
-    // Tentar obter token de diferentes locais para compatibilidade
-    
     if (process.env.NODE_ENV === 'development') {
       console.log('🔐 [Frontend] Fazendo chamada API:', endpoint)
-      console.log('🔐 [Frontend] Token encontrado:', token ? '✅ Sim' : '❌ Não')
       console.log('🔐 [Frontend] TenantId:', user.tenantId)
     }
 
