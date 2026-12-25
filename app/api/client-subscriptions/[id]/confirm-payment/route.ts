@@ -25,19 +25,38 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const id = params?.id
     if (!id) return NextResponse.json({ message: 'ID da assinatura é obrigatório' }, { status: 400 })
 
-  const { paymentMethod, paymentDate, amountOverride, cycleStartDate } = await request.json().catch(() => ({}))
+  const body = await request.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ message: 'Dados de pagamento inválidos' }, { status: 400 })
+  }
+  const { paymentMethod, paymentDate, amountOverride, cycleStartDate } = body
+  const allowedPaymentMethods = ['CASH', 'CARD', 'PIX', 'PREPAID', 'TRANSFER', 'DEBIT', 'CREDIT']
+  if (paymentMethod != null && !allowedPaymentMethods.includes(paymentMethod)) {
+    return NextResponse.json({ message: 'Método de pagamento inválido' }, { status: 400 })
+  }
+  const parsedPaymentDate = paymentDate == null ? new Date() : new Date(paymentDate)
+  if (!Number.isFinite(parsedPaymentDate.getTime()) || parsedPaymentDate.getTime() > Date.now() + 5 * 60 * 1000) {
+    return NextResponse.json({ message: 'Data de pagamento inválida' }, { status: 400 })
+  }
 
     const sub = await (prisma as any).clientSubscription.findUnique({ where: { id }, include: { plan: true, client: true } })
     if (!sub) return NextResponse.json({ message: 'Assinatura não encontrada' }, { status: 404 })
 
     // Multi-tenant (via plano)
     const plan = sub.plan
-    if (!plan || plan.tenantId !== (verifyToken(request).tenantId)) {
+    if (!plan || plan.tenantId !== user.tenantId) {
       return NextResponse.json({ message: 'Assinatura não pertence ao seu estabelecimento' }, { status: 403 })
     }
 
     const client = sub.client!
-    const amount = amountOverride != null ? Number(amountOverride) : Number((plan as any).price ?? 0)
+    if (sub.paymentStatus === 'PAID') {
+      return NextResponse.json({ message: 'Esta parcela já foi confirmada' }, { status: 409 })
+    }
+    const baseAmount = Number((plan as any).price ?? 0)
+    const amount = amountOverride != null ? Number(amountOverride) : baseAmount
+    if (!Number.isFinite(baseAmount) || baseAmount < 0 || !Number.isFinite(amount) || amount < 0 || amount > baseAmount) {
+      return NextResponse.json({ message: 'Valor de pagamento inválido' }, { status: 400 })
+    }
 
     const existing = await prisma.financialRecord.findFirst({
       where: { tenantId: plan.tenantId, reference: { startsWith: `clientSubscription:${sub.id}` }, type: 'INCOME' },
@@ -87,7 +106,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           recordSource: recordSource,
           reference,
           paymentMethod: paymentMethod ?? null,
-          date: paymentDate ? new Date(paymentDate) : undefined,
+          date: parsedPaymentDate,
           endUserId: client.id
         } as any)
       })
