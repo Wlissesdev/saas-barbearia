@@ -22,10 +22,6 @@ export function usePromotionTemplates() {
       setLoading(true)
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-      
       const response = await fetch('/api/promotion-templates', {
         headers: {
           'Content-Type': 'application/json'
@@ -49,10 +45,6 @@ export function usePromotionTemplates() {
   const addTemplate = async (templateData: Omit<PromotionTemplate, 'id'>): Promise<boolean> => {
     try {
       setError(null)
-      
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
       
       const response = await fetch('/api/promotion-templates', {
         method: 'POST',
@@ -81,10 +73,6 @@ export function usePromotionTemplates() {
     try {
       setError(null)
       
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
-      
       const response = await fetch('/api/promotion-templates', {
         method: 'PUT',
         headers: {
@@ -111,10 +99,6 @@ export function usePromotionTemplates() {
   const deleteTemplate = async (id: string): Promise<boolean> => {
     try {
       setError(null)
-      
-      if (!token) {
-        throw new Error('Token de autenticação não encontrado')
-      }
       
       const response = await fetch(`/api/promotion-templates?id=${id}`, {
         method: 'DELETE',
