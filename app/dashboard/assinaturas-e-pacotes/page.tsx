@@ -113,7 +113,6 @@ export default function MembershipsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
 
     async function load() {
       try {
@@ -123,7 +122,6 @@ export default function MembershipsPage() {
         if (from) qs.set('from', from)
         if (to) qs.set('to', to)
         const res = await fetch(`/api/memberships/stats${qs.toString() ? `?${qs.toString()}` : ''}`,
-          { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
         const data = await res.json()
         if (res.ok) setStats(data)
       } catch (e) {
@@ -144,8 +142,6 @@ export default function MembershipsPage() {
   async function fetchPlans() {
     try {
       setLoadingPlans(true)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      const res = await fetch('/api/subscription-plans', { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.message || 'Erro ao carregar planos')
       setPlans((data.plans || []).map((p: any) => ({
@@ -237,7 +233,6 @@ export default function MembershipsPage() {
           toast({ title: 'Campos obrigatórios', description: 'Nome, Preço e ao menos um serviço são necessários', variant: 'destructive' })
           return
         }
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
         const payload: any = {
           name: subForm.name,
           price: Number(subForm.price),
@@ -249,7 +244,6 @@ export default function MembershipsPage() {
         const url = '/api/subscription-plans'
         const method = editingId ? 'PUT' : 'POST'
         if (editingId) payload.id = editingId
-  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload) })
   const data = await res.json()
   if (!res.ok && res.status !== 201) throw new Error(data?.message || (editingId ? 'Erro ao atualizar plano' : 'Erro ao criar plano'))
   const msg = data?.warning ? `${editingId ? 'Plano atualizado' : 'Plano criado'} (serviços não vinculados ainda)` : (editingId ? 'Plano atualizado' : 'Plano criado')
@@ -293,8 +287,6 @@ export default function MembershipsPage() {
 
   async function handleDeletePlan(id: string) {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null
-      const res = await fetch(`/api/subscription-plans?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.message || 'Erro ao remover plano')
       toast({ title: 'Plano removido', description: 'Plano de assinatura removido com sucesso.' })
