@@ -22,14 +22,12 @@ export function usePromotionTemplates() {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
       
       const response = await fetch('/api/promotion-templates', {
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
       })
@@ -52,7 +50,6 @@ export function usePromotionTemplates() {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -61,7 +58,6 @@ export function usePromotionTemplates() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(templateData),
       })
@@ -85,7 +81,6 @@ export function usePromotionTemplates() {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -94,7 +89,6 @@ export function usePromotionTemplates() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ id, ...updates }),
       })
@@ -118,7 +112,6 @@ export function usePromotionTemplates() {
     try {
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -126,7 +119,6 @@ export function usePromotionTemplates() {
       const response = await fetch(`/api/promotion-templates?id=${id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${token}`
         }
       })
 
