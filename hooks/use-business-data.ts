@@ -37,7 +37,6 @@ export function useBusinessData() {
       setLoading(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -45,7 +44,6 @@ export function useBusinessData() {
       const response = await fetch('/api/business', {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       })
@@ -86,7 +84,6 @@ export function useBusinessData() {
       setSaving(true)
       setError(null)
       
-      const token = localStorage.getItem('auth_token')
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
       }
@@ -96,7 +93,6 @@ export function useBusinessData() {
       const response = await fetch('/api/business', {
         method: 'PUT',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(dataToUpdate),
