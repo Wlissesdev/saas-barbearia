@@ -39,7 +39,6 @@ export function useAutomationSettings() {
       }
       
       // Obter token do localStorage
-      const token = localStorage.getItem('auth_token')
       if (process.env.NODE_ENV === 'development') {
         console.log('🔍 [Hook] Token encontrado:', token ? '✅ Sim' : '❌ Não')
       }
@@ -49,7 +48,6 @@ export function useAutomationSettings() {
       }
 
       if (token) {
-        headers['Authorization'] = `Bearer ${token}`
       }
       
       const response = await fetch('/api/automation-settings', { headers })
@@ -107,7 +105,6 @@ export function useAutomationSettings() {
       }
       
       // Obter token do localStorage
-      const token = localStorage.getItem('auth_token')
       if (process.env.NODE_ENV === 'development') {
         console.log('🔍 [Hook] Token encontrado para save:', token ? '✅ Sim' : '❌ Não')
       }
@@ -117,7 +114,6 @@ export function useAutomationSettings() {
       }
 
       if (token) {
-        headers['Authorization'] = `Bearer ${token}`
       }
       
       const response = await fetch('/api/automation-settings', {
