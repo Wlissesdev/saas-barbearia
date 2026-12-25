@@ -38,17 +38,10 @@ export function useAutomationSettings() {
         console.log('📋 [Hook] Carregando configurações de automação...')
       }
       
-      // Obter token do localStorage
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔍 [Hook] Token encontrado:', token ? '✅ Sim' : '❌ Não')
-      }
-
       const headers: Record<string, string> = {
         'Accept': 'application/json'
       }
 
-      if (token) {
-      }
       
       const response = await fetch('/api/automation-settings', { headers })
       if (process.env.NODE_ENV === 'development') {
@@ -104,17 +97,10 @@ export function useAutomationSettings() {
         console.log(`💾 [Hook] Salvando: ${automationType} = ${isEnabled}`)
       }
       
-      // Obter token do localStorage
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔍 [Hook] Token encontrado para save:', token ? '✅ Sim' : '❌ Não')
-      }
-
       const headers: Record<string, string> = {
         'Content-Type': 'application/json'
       }
 
-      if (token) {
-      }
       
       const response = await fetch('/api/automation-settings', {
         method: 'POST',
