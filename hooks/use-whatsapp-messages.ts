@@ -48,7 +48,6 @@ export function useWhatsAppMessages(): UseWhatsAppMessagesResult {
 
     try {
       // Obter token do localStorage
-      const token = localStorage.getItem('auth_token')
       
       if (!token) {
         throw new Error('Token de autenticação não encontrado')
@@ -58,7 +57,6 @@ export function useWhatsAppMessages(): UseWhatsAppMessagesResult {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
       })
 
