@@ -41,7 +41,6 @@ export function WhatsAppConnection({ onConnected, onDisconnected }: WhatsAppConn
     }
 
     // Tentar obter token de diferentes locais para compatibilidade
-    const token = localStorage.getItem('auth_token') || localStorage.getItem('token')
     
     if (process.env.NODE_ENV === 'development') {
       console.log('🔐 [Frontend] Fazendo chamada API:', endpoint)
@@ -51,7 +50,6 @@ export function WhatsAppConnection({ onConnected, onDisconnected }: WhatsAppConn
 
     const response = await fetch(`/api/tenants/${user.tenantId}/whatsapp/${endpoint}`, {
       headers: {
-        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
         ...options.headers,
       },
