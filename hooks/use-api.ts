@@ -23,7 +23,7 @@ export function useApi<T>() {
     setState(prev => ({ ...prev, loading: true, error: null }))
 
     try {
-      const token = localStorage.getItem('auth_token')
+      // Authentication is carried only by the server-issued HttpOnly cookie.
       // Abortar requisição anterior do mesmo hook (buscas rápidas no input)
       if (controllerRef.current) controllerRef.current.abort()
       controllerRef.current = new AbortController()
@@ -32,7 +32,6 @@ export function useApi<T>() {
         ...options,
         headers: {
           'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` }),
           ...options.headers
         },
         signal: controllerRef.current.signal,
