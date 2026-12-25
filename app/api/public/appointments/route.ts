@@ -98,7 +98,7 @@ async function sendPublicConfirmationMessage(
   const message = whatsappTemplates.confirmation(templateData)
   
   console.log(`📤 [PUBLIC-CONFIRMATION] Enviando via instância: ${tenantConfig.instanceName}`)
-  console.log(`📱 [PUBLIC-CONFIRMATION] Para cliente: ${client.name} (${client.phone})`)
+  console.log('[PUBLIC-CONFIRMATION] sending message for appointment:', appointment.id)
   
   const success = await sendMultiTenantWhatsAppMessage({
     to: client.phone,
@@ -118,7 +118,7 @@ async function sendPublicConfirmationMessage(
       }
     })
     
-    console.log(`✅ [PUBLIC-CONFIRMATION] Confirmação enviada com sucesso para: ${client.name} via instância ${tenantConfig.instanceName}`)
+    console.log('[PUBLIC-CONFIRMATION] confirmation sent for appointment:', appointment.id)
   } else {
     console.error(`❌ [PUBLIC-CONFIRMATION] Falha ao enviar confirmação WhatsApp para: ${client.name}`)
   }
@@ -624,7 +624,7 @@ export async function POST(request: NextRequest) {
         ].join('\n')
 
         await sendGlobalWhatsApp({ to: professional.phone, message })
-        console.log(`✅ Notificação WhatsApp enviada ao profissional ${professionalName} (${professional.phone})`)
+        console.log('[public-appointment] professional WhatsApp notification sent', appointment.id)
       }
     } catch (whatsappError) {
       console.error('⚠️ Falha ao enviar notificação de WhatsApp para o profissional:', whatsappError)
